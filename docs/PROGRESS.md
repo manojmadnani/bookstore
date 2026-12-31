@@ -57,3 +57,44 @@ One short entry per step. Newest at the bottom.
   `application.properties`. No other file mentioned the port (`docs/openapi.yaml` uses the relative
   server `/api`; `AGENTS.md`, README and `.env.example` have no port). The tests were not run again,
   because they use no port.
+
+## Step 4 - Auth, categories, brands and books endpoints
+
+- **Done:** 13 endpoints from `docs/openapi.yaml`: `POST /auth/register`, `/auth/login`, `/auth/logout`;
+  `GET /categories`, `/brands`; `GET /books` (search, filters, sort, paging), `/books/bestsellers`,
+  `/books/new-launches`, `/books/{id}`, `/books/{id}/related`; admin `POST /books`, `PUT` and `DELETE /books/{id}`.
+  `/recommendations` is left for a later step. New: `AuthController`, `CatalogueController`, `BookController`;
+  `AuthService`, `JwtService`, `CatalogueService`, `BookService`; `JwtConfig`, `OpenApiConfig`; repositories for
+  books, brands, categories and revoked tokens; DTO records. `SecurityConfig` now reads the bearer token and
+  gives guests the read endpoints; book create, change and remove need `ADMIN`.
+- **Decisions:**
+  - Passwords are hashed with BCrypt. Request records hide the password in `toString`. No response, token or
+    log line has a password or a hash (checked by tests that capture the output).
+  - JWT is signed HS256 with `JWT_SECRET` (at least 32 characters), lasts 3600 seconds, no extra time after
+    expiry. It has a unique `jti` and a `role` claim. Logout stores only the `jti` and expiry in
+    `revoked_tokens`; the decoder rejects a revoked token. Expired records are removed on each logout.
+  - Registration always creates a `CUSTOMER` with 100 gift points. A body with a `role` or any other extra
+    field gives 400 (`spring.jackson.deserialization.fail-on-unknown-properties=true`), as the contract says
+    `additionalProperties: false`. Email is trimmed and stored in lower case; a duplicate gives 409.
+  - Related books: active books sharing at least one category, not the book itself, each once, sorted by
+    `copiesSold` then id. Bestsellers by `copiesSold`, new launches by `launchDate`, ties by id.
+  - Delete only sets `active = false`. The row stays, so old `order_items` still point to it (checked with a
+    test). A hidden book gives 404 for get, update, delete and related, and is left out of every list.
+  - A missing `brandId` or category id gives 400 `VALIDATION_FAILED`; duplicate `categoryIds` also 400.
+  - Swagger UI has an **Authorize** button (scheme `bearerAuth`, HTTP bearer, JWT). Paste the token from
+    `/api/auth/login` without the word "Bearer". Guest endpoints are marked with an empty security list.
+    The token is kept after a page reload (`springdoc.swagger-ui.persist-authorization=true`).
+  - Dependency added: `spring-boot-starter-security-oauth2-resource-server` (Nimbus JWT and bearer filter).
+- **Problems:**
+  - The existing `GlobalExceptionHandler` named the field `input` for a body error when the method also
+    has a path-variable check. Fixed: body errors now give the real field name (for example `price`).
+  - `ErrorFormatTest` used `GET /api/books` as its "needs sign-in" example. Books are public now, so it uses
+    `GET /api/cart` (not built yet, still needs a token). The assertions are the same.
+  - A test that checked per-endpoint security in `/v3/api-docs` was wrong about the output: the bearer
+    requirement is at the top level and only guest endpoints carry `security: []`. The test was corrected.
+- **Test result:** 102 tests, 0 failures (`./mvnw test`, database `bookstore_test`): auth 27, books read 46,
+  books admin 15, categories and brands 2, Swagger bearer 3, existing foundation 9. They cover success,
+  invalid input, 401 (none, garbage, expired, wrong key, logged out), 403 (customer on admin endpoints), 404,
+  every filter and sort, paging, duplicate email (409, also other letter case and the admin email) and
+  duplicate ISBN. Each API test runs in a transaction that is rolled back, so the sample data is unchanged.
+- **Next step:** Step 5, cart and addresses (or `/recommendations`, which was left out of this step).

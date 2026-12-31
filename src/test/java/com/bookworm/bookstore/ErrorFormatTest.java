@@ -19,7 +19,7 @@ class ErrorFormatTest extends IntegrationTestBase {
 
     @Test
     void missingTokenGives401InTheErrorFormat() throws Exception {
-        mvc.perform(get("/api/books"))
+        mvc.perform(get("/api/cart"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
                 .andExpect(jsonPath("$.status").value(401))
