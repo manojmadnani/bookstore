@@ -253,13 +253,16 @@ describe('Pending Order Reuse, Double-click, and Expired Token', () => {
 
     expect(api.createOrder).toHaveBeenCalledTimes(1)
 
-    // Resolve the order
-    await waitFor(() => {
+    // Resolve the order once, outside waitFor (waitFor may run its callback many times)
+    await act(async () => {
       resolveOrder!(sampleOrder)
     })
     await waitFor(() => {
       expect(screen.getByText(/complete payment/i)).toBeInTheDocument()
     })
+
+    // At the end: still only one order was created
+    expect(api.createOrder).toHaveBeenCalledTimes(1)
   })
 
   it('clears expired token and prompts user to sign in again on 401', async () => {

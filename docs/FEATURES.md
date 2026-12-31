@@ -56,7 +56,9 @@ Made by the API designer:
 
 - A customer sees only their own data. Another user's record gives 404, not 403.
 - Creating an order does not take stock or gift points. A successful payment confirms the order,
-  reduces stock, deducts the gift points and empties the cart. Stock and points are checked again at payment.
+  reduces stock, deducts the gift points and removes the paid books from the cart: for each book in the
+  order, the ordered quantity is taken off its cart line (the line is deleted when nothing is left). Other
+  books in the cart, and copies added after the order was created, stay. Stock and points are checked again at payment.
 - A declined payment returns 201 with status `DECLINED`. The order stays unpaid and the customer can try again.
 - Cancelling returns the stock and gift points, and marks the payment `REFUNDED`.
 - Adding a book that is already in the cart increases the quantity of the existing line.

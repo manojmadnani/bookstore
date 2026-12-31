@@ -30,13 +30,16 @@ const DEFAULT_ADDRESS_INPUT: AddressInput = {
 }
 
 export function CartPage() {
-  const { user } = useAuth()
+  const { user, setGiftPoints } = useAuth()
   const { cart, loading: cartLoading, updateItem, removeItem, refreshCart } = useCart()
   const navigate = useNavigate()
   const location = useLocation()
+  // Only the id is used in the effects below: a change of the gift points must not reload addresses or the quote.
+  const userId = user?.id ?? null
 
   // Addresses
   const [addresses, setAddresses] = useState<Address[]>([])
+  const [addressLoadError, setAddressLoadError] = useState<string | null>(null)
   const [selectedAddressId, setSelectedAddressId] = useState<number | null>(null)
   const [useSavedAddress, setUseSavedAddress] = useState(true)
   const [addressInput, setAddressInput] = useState<AddressInput>(DEFAULT_ADDRESS_INPUT)
@@ -59,7 +62,14 @@ export function CartPage() {
   const [currentOrder, setCurrentOrder] = useState<Order | null>(null)
   const [completedOrder, setCompletedOrder] = useState<Order | null>(null)
 
+  // Cart lines: the lines with a change or a remove running now, and the server's message for a failed one
+  const [busyItemIds, setBusyItemIds] = useState<number[]>([])
+  const [itemErrors, setItemErrors] = useState<Record<number, string>>({})
+  const busyItemsRef = useRef<Set<number>>(new Set())
+
   const isSubmittingRef = useRef(false)
+  // Number of the newest quote request; an answer for an older one is ignored
+  const quoteRequestRef = useRef(0)
 
   // Clear pending order on sign-out
   useEffect(() => {
@@ -72,9 +82,10 @@ export function CartPage() {
     return () => window.removeEventListener(SIGNED_OUT_EVENT, onSignedOut)
   }, [])
 
-  // Load addresses
+  // Load addresses. A failure is shown with a Retry button; the address form is not shown in its place.
   const loadAddresses = useCallback(async () => {
-    if (!user) return
+    if (userId === null) return
+    setAddressLoadError(null)
     try {
       const list = await api.listAddresses()
       setAddresses(list)
@@ -84,14 +95,19 @@ export function CartPage() {
       } else {
         setUseSavedAddress(false)
       }
-    } catch {
-      // Ignored
+    } catch (err) {
+      setAddressLoadError(
+        err instanceof ApiError ? err.message : 'Could not load your saved addresses. Please try again.',
+      )
     }
-  }, [user])
+  }, [userId])
+
+  useEffect(() => {
+    void loadAddresses()
+  }, [loadAddresses])
 
   useEffect(() => {
     if (user) {
-      void loadAddresses()
       setAddressInput((prev) => ({
         ...prev,
         firstName: prev.firstName || user.firstName,
@@ -99,12 +115,15 @@ export function CartPage() {
         email: prev.email || user.email,
       }))
     }
-  }, [user, loadAddresses])
+  }, [user])
 
-  // Fetch Quote from server
+  // Fetch Quote from server. Only the newest request may change the screen: if the coupon, the points or the
+  // cart change quickly, an older (slower) answer is dropped.
   const fetchQuote = useCallback(async () => {
-    if (!user || !cart || cart.items.length === 0) {
+    const requestNumber = ++quoteRequestRef.current
+    if (userId === null || !cart || cart.items.length === 0) {
       setQuote(null)
+      setQuoteLoading(false)
       return
     }
     setQuoteLoading(true)
@@ -114,8 +133,12 @@ export function CartPage() {
         couponCode: appliedCoupon || undefined,
         pointsToUse: pointsToUse > 0 ? pointsToUse : undefined,
       })
+      if (requestNumber !== quoteRequestRef.current) return
       setQuote(data)
+      // The quote holds the balance as the server has it now
+      setGiftPoints(data.giftPointsAvailable)
     } catch (err) {
+      if (requestNumber !== quoteRequestRef.current) return
       if (err instanceof ApiError) {
         setQuoteError(err.message)
       } else {
@@ -123,13 +146,21 @@ export function CartPage() {
       }
       setQuote(null)
     } finally {
-      setQuoteLoading(false)
+      if (requestNumber === quoteRequestRef.current) setQuoteLoading(false)
     }
-  }, [user, cart, appliedCoupon, pointsToUse])
+  }, [userId, cart, appliedCoupon, pointsToUse, setGiftPoints])
 
   useEffect(() => {
     void fetchQuote()
   }, [fetchQuote])
+
+  // When the page is left, an answer that arrives later must not change anything
+  useEffect(() => {
+    const requestNumber = quoteRequestRef
+    return () => {
+      requestNumber.current++
+    }
+  }, [])
 
   if (!user) {
     return (
@@ -196,6 +227,33 @@ export function CartPage() {
   const handleApplyPoints = (e: React.FormEvent) => {
     e.preventDefault()
     setPointsToUse(Math.max(0, Math.floor(pointsInput)))
+  }
+
+  const handleRemovePoints = () => {
+    setPointsInput(0)
+    setPointsToUse(0)
+  }
+
+  // A change of quantity or a remove for one cart line. The buttons of that line stay disabled while the
+  // request runs, and the server's message is shown under the line if the request fails.
+  const runLineAction = async (itemId: number, action: () => Promise<unknown>) => {
+    if (busyItemsRef.current.has(itemId)) return
+    busyItemsRef.current.add(itemId)
+    setBusyItemIds([...busyItemsRef.current])
+    setItemErrors((previous) => {
+      const next = { ...previous }
+      delete next[itemId]
+      return next
+    })
+    try {
+      await action()
+    } catch (err) {
+      const message = err instanceof ApiError ? err.message : 'Could not change your cart. Please try again.'
+      setItemErrors((previous) => ({ ...previous, [itemId]: message }))
+    } finally {
+      busyItemsRef.current.delete(itemId)
+      setBusyItemIds([...busyItemsRef.current])
+    }
   }
 
   const handleSaveAddress = async (e: React.FormEvent) => {
@@ -317,6 +375,8 @@ export function CartPage() {
     setCurrentOrder(null)
     setCompletedOrder(result.order)
     setOrderSavedNotice(null)
+    // The points of the order were taken from the balance
+    setGiftPoints(Math.max(0, (user.giftPoints ?? 0) - result.order.pointsUsed))
     await refreshCart()
   }
 
@@ -359,7 +419,9 @@ export function CartPage() {
       {/* Cart items list */}
       <section className="cart-items-section" aria-label="Cart items">
         <div className="cart-grid">
-          {cart.items.map((item) => (
+          {cart.items.map((item) => {
+            const lineBusy = busyItemIds.includes(item.id)
+            return (
             <article key={item.id} className="cart-card">
               <div className="cart-card-cover">
                 <Cover book={item.book} />
@@ -387,13 +449,12 @@ export function CartPage() {
                       type="button"
                       className="quantity-btn"
                       aria-label="Decrease quantity"
-                      onClick={() => {
-                        if (item.quantity > 1) {
-                          void updateItem(item.id, item.quantity - 1)
-                        } else {
-                          void removeItem(item.id)
-                        }
-                      }}
+                      disabled={lineBusy}
+                      onClick={() =>
+                        void runLineAction(item.id, () =>
+                          item.quantity > 1 ? updateItem(item.id, item.quantity - 1) : removeItem(item.id),
+                        )
+                      }
                     >
                       −
                     </button>
@@ -402,7 +463,8 @@ export function CartPage() {
                       type="button"
                       className="quantity-btn"
                       aria-label="Increase quantity"
-                      onClick={() => void updateItem(item.id, item.quantity + 1)}
+                      disabled={lineBusy}
+                      onClick={() => void runLineAction(item.id, () => updateItem(item.id, item.quantity + 1))}
                     >
                       +
                     </button>
@@ -411,14 +473,21 @@ export function CartPage() {
                   <button
                     type="button"
                     className="btn-text-remove"
-                    onClick={() => void removeItem(item.id)}
+                    disabled={lineBusy}
+                    onClick={() => void runLineAction(item.id, () => removeItem(item.id))}
                   >
                     Remove
                   </button>
                 </div>
+                {itemErrors[item.id] && (
+                  <div className="message message-error" role="alert" style={{ marginTop: '0.5rem' }}>
+                    <p>{itemErrors[item.id]}</p>
+                  </div>
+                )}
               </div>
             </article>
-          ))}
+            )
+          })}
         </div>
       </section>
 
@@ -428,7 +497,11 @@ export function CartPage() {
         <section className="checkout-address-section" aria-labelledby="address-heading">
           <h2 id="address-heading">Address</h2>
 
-          {addresses.length > 0 && (
+          {addressLoadError && (
+            <ErrorMessage message={addressLoadError} onRetry={() => void loadAddresses()} />
+          )}
+
+          {!addressLoadError && addresses.length > 0 && (
             <div className="address-toggle-row">
               <label className="checkbox-label">
                 <input
@@ -441,7 +514,7 @@ export function CartPage() {
             </div>
           )}
 
-          {useSavedAddress && addresses.length > 0 ? (
+          {addressLoadError ? null : useSavedAddress && addresses.length > 0 ? (
             <div className="saved-addresses-list">
               <div className="field">
                 <label htmlFor="saved-address-select">Select Delivery Address</label>
@@ -637,20 +710,26 @@ export function CartPage() {
             {quoteLoading && <Loading label="Calculating totals…" />}
             {quoteError && <ErrorMessage message={quoteError} onRetry={fetchQuote} />}
 
-            {quote && (
+            {/* The coupon, points and Pay Now stay on the screen when the quote fails (for example for a wrong
+                coupon), so the customer can correct or remove the value. Pay Now is off until there is a quote. */}
+            {(quote || quoteError) && (
               <div className="summary-details">
-                <div className="summary-row">
-                  <span>Price ({quote.items.reduce((s, i) => s + i.quantity, 0)} items)</span>
-                  <span className="summary-val">{formatPrice(quote.subtotal)}</span>
-                </div>
-                <div className="summary-row">
-                  <span>Tax</span>
-                  <span className="summary-val">{formatPrice(quote.tax)}</span>
-                </div>
-                <div className="summary-row">
-                  <span>Delivery Charges</span>
-                  <span className="summary-val">{quote.deliveryCharge === 0 ? 'Free' : formatPrice(quote.deliveryCharge)}</span>
-                </div>
+                {quote && (
+                  <>
+                    <div className="summary-row">
+                      <span>Price ({quote.items.reduce((s, i) => s + i.quantity, 0)} items)</span>
+                      <span className="summary-val">{formatPrice(quote.subtotal)}</span>
+                    </div>
+                    <div className="summary-row">
+                      <span>Tax</span>
+                      <span className="summary-val">{formatPrice(quote.tax)}</span>
+                    </div>
+                    <div className="summary-row">
+                      <span>Delivery Charges</span>
+                      <span className="summary-val">{quote.deliveryCharge === 0 ? 'Free' : formatPrice(quote.deliveryCharge)}</span>
+                    </div>
+                  </>
+                )}
 
                 {/* Coupon input */}
                 <form onSubmit={handleApplyCoupon} className="coupon-form">
@@ -676,63 +755,76 @@ export function CartPage() {
                       </button>
                     )}
                   </div>
-                  {appliedCoupon && (
+                  {appliedCoupon && quote && (
                     <p className="coupon-applied-tag">Coupon applied: {appliedCoupon}</p>
                   )}
                 </form>
 
                 {/* Gift points */}
-                {quote.giftPointsAvailable > 0 && (
+                {(quote?.giftPointsAvailable ?? user.giftPoints ?? 0) > 0 && (
                   <form onSubmit={handleApplyPoints} className="points-form">
                     <div className="points-input-group">
                       <label htmlFor="points-input" className="visually-hidden">
-                        Gift Points (Available: {quote.giftPointsAvailable})
+                        Gift Points (Available: {quote?.giftPointsAvailable ?? user.giftPoints ?? 0})
                       </label>
                       <input
                         id="points-input"
                         type="number"
                         min="0"
-                        max={quote.giftPointsAvailable}
-                        placeholder={`Gift points (Max: ${quote.giftPointsAvailable})`}
+                        max={quote?.giftPointsAvailable ?? user.giftPoints ?? 0}
+                        placeholder={`Gift points (Max: ${quote?.giftPointsAvailable ?? user.giftPoints ?? 0})`}
                         value={pointsInput || ''}
                         onChange={(e) => setPointsInput(Number(e.target.value))}
                       />
                       <button type="submit" className="btn btn-secondary btn-small">
                         Use Points
                       </button>
+                      {pointsToUse > 0 && (
+                        <button
+                          type="button"
+                          className="btn btn-secondary btn-small"
+                          onClick={handleRemovePoints}
+                        >
+                          Remove Points
+                        </button>
+                      )}
                     </div>
-                    {pointsToUse > 0 && (
+                    {pointsToUse > 0 && quote && (
                       <p className="points-applied-tag">Using {quote.pointsUsed} Gift Points</p>
                     )}
                   </form>
                 )}
 
-                {quote.discount > 0 && (
+                {quote && quote.discount > 0 && (
                   <div className="summary-row summary-discount">
                     <span>Discount</span>
                     <span className="summary-val">−{formatPrice(quote.discount)}</span>
                   </div>
                 )}
 
-                {quote.pointsUsed > 0 && (
+                {quote && quote.pointsUsed > 0 && (
                   <div className="summary-row summary-discount">
                     <span>Gift Points Used</span>
                     <span className="summary-val">−{formatPrice(quote.pointsUsed)}</span>
                   </div>
                 )}
 
-                <div className="summary-divider" />
+                {quote && (
+                  <>
+                    <div className="summary-divider" />
 
-                <div className="summary-row summary-total">
-                  <span>Total Amount</span>
-                  <span className="summary-total-val">{formatPrice(quote.total)}</span>
-                </div>
+                    <div className="summary-row summary-total">
+                      <span>Total Amount</span>
+                      <span className="summary-total-val">{formatPrice(quote.total)}</span>
+                    </div>
+                  </>
+                )}
 
                 <button
                   type="button"
                   className="btn btn-primary btn-block btn-pay"
                   onClick={handlePayNow}
-                  disabled={creatingOrder || quoteLoading}
+                  disabled={creatingOrder || quoteLoading || !quote || Boolean(addressLoadError)}
                 >
                   {creatingOrder ? (
                     'Preparing Order…'

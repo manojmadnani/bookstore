@@ -69,7 +69,7 @@ public class PaymentService {
                 throw new ApiException(HttpStatus.CONFLICT, "INSUFFICIENT_GIFT_POINTS",
                         "You no longer have enough gift points.");
             }
-            cartItems.deleteAllByUser(userId);
+            removePaidBooksFromCart(userId, order);
             order.setStatus(OrderStatus.CONFIRMED);
             order.setConfirmedAt(Instant.now(clock));
             order.setEstimatedDeliveryDate(LocalDate.now(clock).plusDays(order.getItems().stream()
@@ -109,6 +109,24 @@ public class PaymentService {
         order.setStatus(OrderStatus.CANCELLED);
         order.setCancelledAt(now);
         return OrderResponse.from(order);
+    }
+
+    /**
+     * Takes only the paid books off the cart: for each book of the order, the ordered quantity is subtracted
+     * from its cart line, and the line is deleted when nothing is left. Other books, and copies added after
+     * the order was created, stay in the cart.
+     */
+    private void removePaidBooksFromCart(Long userId, Order order) {
+        for (OrderItem item : order.getItems()) {
+            cartItems.findByUserIdAndBookId(userId, item.getBook().getId()).ifPresent(line -> {
+                int left = line.getQuantity() - item.getQuantity();
+                if (left > 0) {
+                    line.setQuantity(left);
+                } else {
+                    cartItems.delete(line);
+                }
+            });
+        }
     }
 
     /** An order of another user is treated as not found. */

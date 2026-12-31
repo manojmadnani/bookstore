@@ -3,6 +3,7 @@ package com.bookworm.bookstore.config;
 import com.bookworm.bookstore.entity.Role;
 import com.bookworm.bookstore.entity.User;
 import com.bookworm.bookstore.repository.UserRepository;
+import java.util.Locale;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -27,7 +28,7 @@ public class AdminSeeder implements ApplicationRunner {
             @Value("${app.admin.password}") String adminPassword) {
         this.users = users;
         this.passwordEncoder = passwordEncoder;
-        this.adminEmail = adminEmail.trim().toLowerCase();
+        this.adminEmail = adminEmail.trim().toLowerCase(Locale.ROOT);
         this.adminPassword = adminPassword;
     }
 

@@ -20,9 +20,11 @@ function isCancelable(order: Order): boolean {
 }
 
 export function OrdersPage() {
-  const { user } = useAuth()
+  const { user, setGiftPoints } = useAuth()
   const { refreshCart } = useCart()
   const location = useLocation()
+  // Only the id is used in the effects: a change of the gift points must not reload the orders.
+  const userId = user?.id ?? null
 
   const [ordersData, setOrdersData] = useState<OrderPage | null>(null)
   const [page, setPage] = useState(1)
@@ -36,7 +38,7 @@ export function OrdersPage() {
   const [processingId, setProcessingId] = useState<number | null>(null)
 
   const loadOrders = useCallback(async (p = 1) => {
-    if (!user) return
+    if (userId === null) return
     setLoading(true)
     setError(null)
     try {
@@ -51,13 +53,13 @@ export function OrdersPage() {
     } finally {
       setLoading(false)
     }
-  }, [user])
+  }, [userId])
 
   useEffect(() => {
-    if (user) {
+    if (userId !== null) {
       void loadOrders(page)
     }
-  }, [user, page, loadOrders])
+  }, [userId, page, loadOrders])
 
   if (!user) {
     return (
@@ -84,7 +86,9 @@ export function OrdersPage() {
     setProcessingId(orderId)
     setActionMessage(null)
     try {
-      await api.cancelOrder(orderId)
+      const cancelled = await api.cancelOrder(orderId)
+      // The gift points of the order are given back
+      setGiftPoints((user.giftPoints ?? 0) + cancelled.pointsUsed)
       setActionMessage({ text: `Order #${orderId} was cancelled. Any gift points and payments have been refunded.`, error: false })
       await loadOrders(page)
     } catch (err) {
@@ -118,6 +122,8 @@ export function OrdersPage() {
   const handlePaymentSuccess = async (result: PaymentResult) => {
     setActivePaymentOrder(null)
     setCompletedPaymentOrder(result.order)
+    // The points of the order were taken from the balance
+    setGiftPoints(Math.max(0, (user.giftPoints ?? 0) - result.order.pointsUsed))
     await refreshCart()
     await loadOrders(page)
   }

@@ -3,6 +3,7 @@ package com.bookworm.bookstore;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.bookworm.bookstore.config.AdminSeeder;
+import java.util.Locale;
 import javax.sql.DataSource;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Test;
@@ -51,13 +52,13 @@ class DatabaseSetupTest extends IntegrationTestBase {
         assertThat(count("books")).isEqualTo(9);
         assertThat(count("categories")).isEqualTo(23);
         assertThat(jdbc.queryForObject("select count(*) from users where role = 'ADMIN' and email = ?",
-                Integer.class, adminEmail.trim().toLowerCase())).isEqualTo(1);
+                Integer.class, adminEmail.trim().toLowerCase(Locale.ROOT))).isEqualTo(1);
     }
 
     @Test
     void adminPasswordIsStoredAsHash() {
         String hash = jdbc.queryForObject("select password_hash from users where email = ?", String.class,
-                adminEmail.trim().toLowerCase());
+                adminEmail.trim().toLowerCase(Locale.ROOT));
         assertThat(hash).startsWith("$2");
     }
 

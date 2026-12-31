@@ -189,13 +189,68 @@ class PaymentTest extends OrderFlowTestBase {
     }
 
     @Test
-    void theWholeCartIsEmptiedEvenForBooksNotInTheOrder() throws Exception {
+    void paymentRemovesOnlyTheBooksOfTheOrderAndLeavesOtherBooksInTheCart() throws Exception {
         String token = customerToken();
         long order = placeOrder(token, null, JOY, 1);
-        addToCart(token, PATH, 1).andReturn();
+        addToCart(token, PATH, 2).andReturn();                 // added after the order was made
+
+        pay(token, order, SUCCESS).andExpect(status().isCreated());
+
+        assertThat(cartLines(token)).isEqualTo(1);
+        assertThat(cartQuantity(token, JOY)).isNull();         // the paid book is gone
+        assertThat(cartQuantity(token, PATH)).isEqualTo(2);    // the other book is untouched
+    }
+
+    @Test
+    void paymentTakesOffOnlyTheOrderedQuantityWhenTheCartHasMoreCopiesOfThePaidBook() throws Exception {
+        String token = customerToken();
+        long order = placeOrder(token, null, JOY, 2);
+        addToCart(token, JOY, 3).andReturn();                  // the cart now has 5, the order has 2
+
+        pay(token, order, SUCCESS).andExpect(status().isCreated());
+
+        assertThat(cartLines(token)).isEqualTo(1);
+        assertThat(cartQuantity(token, JOY)).isEqualTo(3);
+    }
+
+    @Test
+    void paymentRemovesTheLineWhenTheCartHasFewerCopiesThanTheOrderBecauseTheCustomerRemovedSome() throws Exception {
+        String token = customerToken();
+        long order = placeOrder(token, null, JOY, 3);
+        jdbc.update("update cart_items set quantity = 1 where user_id = ?", userId(token));   // changed after the order
 
         pay(token, order, SUCCESS).andExpect(status().isCreated());
 
         assertThat(cartLines(token)).isZero();
+    }
+
+    @Test
+    void paymentDoesNotFailWhenAPaidBookIsNoLongerInTheCart() throws Exception {
+        String token = customerToken();
+        long order = placeOrder(token, null, JOY, 1, PATH, 1);
+        jdbc.update("delete from cart_items where user_id = ? and book_id = (select id from books where isbn = ?)",
+                userId(token), JOY);
+
+        pay(token, order, SUCCESS).andExpect(status().isCreated());
+
+        assertThat(orderStatus(order)).isEqualTo("CONFIRMED");
+        assertThat(cartLines(token)).isZero();
+    }
+
+    @Test
+    void aFailedPaymentLeavesTheCartAsItWas() throws Exception {
+        String token = customerToken();
+        long order = placeOrder(token, null, JOY, 1);
+        addToCart(token, PATH, 1).andReturn();
+
+        pay(token, order, DECLINE).andExpect(jsonPath("$.payment.status").value("DECLINED"));
+
+        assertThat(cartLines(token)).isEqualTo(2);
+    }
+
+    private Integer cartQuantity(String token, String isbn) {
+        var rows = jdbc.queryForList("select quantity from cart_items where user_id = ? and book_id = "
+                + "(select id from books where isbn = ?)", Integer.class, userId(token), isbn);
+        return rows.isEmpty() ? null : rows.get(0);
     }
 }

@@ -19,6 +19,11 @@ export function getStoredUser(): User | null {
   }
 }
 
+// Keeps the stored user (for example the gift points balance) in step with the screen, so a page reload shows it.
+export function updateStoredUser(user: User): void {
+  if (getToken()) sessionStorage.setItem(USER_KEY, JSON.stringify(user))
+}
+
 export function saveSession(token: string, user: User): void {
   sessionStorage.setItem(TOKEN_KEY, token)
   sessionStorage.setItem(USER_KEY, JSON.stringify(user))

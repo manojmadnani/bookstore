@@ -6,6 +6,7 @@ import com.bookworm.bookstore.dto.CartItemUpdate;
 import com.bookworm.bookstore.dto.CartResponse;
 import com.bookworm.bookstore.entity.Book;
 import com.bookworm.bookstore.entity.CartItem;
+import com.bookworm.bookstore.entity.User;
 import com.bookworm.bookstore.exception.ApiException;
 import com.bookworm.bookstore.repository.BookRepository;
 import com.bookworm.bookstore.repository.CartItemRepository;
@@ -39,7 +40,13 @@ public class CartService {
         return CartResponse.from(cartItems.findByUserIdOrderByIdAsc(userId));
     }
 
+    /**
+     * The user row is locked first, so two adds of the same book by the same user run one after the other:
+     * the second one finds the line made by the first and adds to it (no duplicate line, no 500).
+     */
     public AddResult add(Long userId, CartItemCreate request) {
+        User user = users.findForUpdate(userId).orElseThrow(
+                () -> new ApiException(HttpStatus.UNAUTHORIZED, "UNAUTHORIZED", "Sign in to continue."));
         Book book = books.findByIdAndActiveTrue(request.bookId()).orElseThrow(
                 () -> new ApiException(HttpStatus.NOT_FOUND, "BOOK_NOT_FOUND", "No book with this id."));
         Optional<CartItem> existing = cartItems.findByUserIdAndBookId(userId, book.getId());
@@ -50,7 +57,7 @@ public class CartService {
             return new AddResult(CartItemResponse.from(existing.get()), false);
         }
         CartItem item = new CartItem();
-        item.setUser(users.getReferenceById(userId));
+        item.setUser(user);
         item.setBook(book);
         item.setQuantity((int) newQuantity);
         return new AddResult(CartItemResponse.from(cartItems.save(item)), true);

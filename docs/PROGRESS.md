@@ -331,3 +331,72 @@ One short entry per step. Newest at the bottom.
 - **Test result:** Redocly lint of `docs/openapi.yaml`: valid, 12 warnings (same as Step 2: style only). Backend
   `./mvnw test`: 196 tests, 0 failures (was 194). Line coverage 95.28 %. Frontend not touched.
 - **Next step:** Full project verification or deployment.
+
+## Code review fixes - 13 findings fixed, 8 dismissed
+
+A code review of the branch gave 21 findings. Each of the 13 below was first checked in the code. All 13 were real
+(point 9 only partly as the reviewer described it, see the note). No Flyway file was changed (V1 and V2 are as they were).
+
+### Fixed (13)
+
+| # | Finding | What was done |
+|---|---------|---------------|
+| 1 | Wrong coupon or too many gift points hide the checkout | `CartPage`: when the quote fails the coupon box, Remove (coupon), the points box, a new Remove Points button and Pay Now stay visible. The server's message is shown. Pay Now is switched off until there is a valid total. The customer can correct or remove the value. |
+| 2 | An old quote answer can replace a newer one | `CartPage`: every quote request gets a number; an answer or an error of an older request is ignored. The counter also goes up when the page is left. |
+| 3 | A failed quantity change or remove shows nothing | `CartPage`: the server's message is shown under that book (`role="alert"`) and is cleared on the next try. The buttons of that book are disabled while its request runs; other books are not affected. |
+| 4 | Failed address load shows an empty address form | `CartPage`: an error with "Try again" replaces the address form and list. Pay Now is off. A customer with really no address still sees the form. |
+| 5 | Gift points in the user menu wrong after payment, cancel, refresh | Only existing APIs. `AuthContext.setGiftPoints`; the balance is lowered by `order.pointsUsed` after payment, raised after cancel, and set from `giftPointsAvailable` of every quote. The user is kept in `sessionStorage`, so a reload shows the same value. `CartContext`, `CartPage` and `OrdersPage` now depend on `userId`, so a new balance does not reload the cart or the orders. |
+| 6 | `useFetch` uses the answer of an aborted request | `useFetch`: the success handler checks `signal.aborted` first. |
+| 7 | Double-click test | `PendingOrderAndAuth.test.tsx`: the order is resolved once with `await act(...)`, outside `waitFor`; the test ends by checking that `createOrder` was called exactly once. |
+| 8 | Payment empties the whole cart | `PaymentService.removePaidBooksFromCart`: for every book of the order the ordered quantity is taken off the cart line; the line is deleted if nothing is left (also when the cart has fewer copies than the order, or the line is already gone). Other books stay. `deleteAllByUser` was removed. `docs/openapi.yaml` (3 places) and `docs/FEATURES.md` say this now. The Step 6 sentence "the whole cart is emptied" is replaced by this. `docs/TEST_CASES.md` TC-29 and TC-31 wording updated. |
+| 9 | `toLowerCase`/`toUpperCase` without a locale | `Locale.ROOT` in `AuthService` (register and login), `AdminSeeder`, `User.setEmail`, `Coupon.setCode` and `DatabaseSetupTest`. `BookService` already used it. |
+| 10 | Login time shows if an email exists | `AuthService`: a dummy bcrypt hash made at start-up; for an unknown email the password is still checked against it, then the same 401 as for a wrong password is thrown. |
+| 11 | Same ISBN or same cart line at the same time gives 500 | `BookService.create`: `saveAndFlush`, and a `DataIntegrityViolationException` becomes 409 `ISBN_ALREADY_EXISTS` (same method as `register`). `CartService.add`: the user row is locked first (`UserRepository.findForUpdate`, `PESSIMISTIC_WRITE`), so two adds by the same user run one after the other: one 201, one 200, one line, summed quantity. |
+| 12 | Database URL fixed in the properties | `spring.datasource.url=${DB_URL:jdbc:postgresql://localhost:5432/bookstore}`. `DB_URL` added to `.env.example`. Tests are not affected (`application-test.properties` sets its own URL). |
+| 13 | `Address` schema: `allOf` with `additionalProperties: false` rejects `id` | `Address` in `docs/openapi.yaml` is now one flat object that lists all its fields (a comment says why). Checked every schema: the other two `allOf` uses (`CartItem.lineTotal` and `PaymentResult.order`) only point to a schema that is open or has no closed parts of its own, so they are fine. Every other `additionalProperties: false` schema is a stand-alone request schema. |
+
+- **Note on point 9:** the reviewer said the database check and Java could disagree on a Turkish dotless "i". The
+  database `lower()` does not do that, but the Java methods without a locale use the default locale of the server, so the
+  same email could be saved differently on two servers. The fix is right for that reason.
+
+### Dismissed (8) - the code is not changed
+
+Frontend (3):
+- `CataloguePage` builds the language filter from the first 100 books only.
+- `formatDeliveryDate` does not check its input.
+- `vite.config.ts` has a fixed proxy target.
+
+Backend (3):
+- `V2__sample_data.sql` puts sample data and the `BOOK100` coupon in a migration (this is how the sample data is
+  loaded; V1 and V2 must stay as they are).
+- `AuthService` has the 100 starting gift points in the code in 3 places.
+- `application-test.properties` has the test database URL fixed (tests must only use `bookstore_test`).
+
+Test code (2):
+- `MutableClock.withZone` ignores the zone.
+- `PaymentConcurrencyTest.newBook` makes a random ISBN that could collide.
+
+### Tests added or changed
+
+- Frontend, new `CartFixes.test.tsx` (11 tests): points 1 (coupon and gift points), 2 (slow answer and slow error),
+  3 (quantity and remove), 4 (error with Retry, and the form for a customer with no address), 5 (payment, cancel,
+  quote, each with a reload). Point 7: `PendingOrderAndAuth.test.tsx` changed.
+- Backend, point 8: `PaymentTest` - the old test `theWholeCartIsEmptiedEvenForBooksNotInTheOrder` was replaced by 5
+  tests (other book stays, only the ordered quantity is taken off, the line goes when the cart has fewer copies, the
+  paid book is no longer in the cart, a declined payment leaves the cart).
+- Backend, point 11: `ConcurrentRequestsTest` (4 tests: the same ISBN by 4 requests at once, two adds, five adds, and
+  the stock check on the whole line) and `BookServiceIsbnRaceTest` (the exact moment of the race, with no threads).
+  Check: with the lock in `CartService.add` taken out, 3 of the 4 concurrent tests fail with 500, so they do test the fix.
+- **Test result:** backend `./mvnw test`: 205 tests, 0 failures (was 196). Line coverage (JaCoCo) **95.25 %** (823 of
+  864 lines; branches 90.73 %). Frontend `npm test`: 23 tests, 0 failures (was 12). `npm run build`: passed (type
+  check and Vite build). Redocly lint of `docs/openapi.yaml`: valid, 12 warnings (same as before, style only).
+
+### Found but not changed (needs a decision)
+
+1. **Confirmation screen on a paid cart.** After a payment the cart is empty, so `CartPage` returns the "Your cart is
+   empty" page before it reaches `ConfirmationModal`; the "Your purchase ... is successful" screen is not shown when the
+   paid books were the whole cart (checked with a test). This was already so when the whole cart was emptied.
+2. **`BuyAgainService`** adds books to the cart without the lock that `CartService.add` now has. Two buy-again requests
+   of the same user at the same moment could still give a 500. Not part of the 13 points.
+
+- **Next step:** Decide the two points above, then full project verification or deployment.

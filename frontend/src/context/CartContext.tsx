@@ -27,11 +27,13 @@ const CartContext = createContext<CartContextValue | null>(null)
 
 export function CartProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth()
+  // Only the id matters here: a change of the gift points must not reload the cart.
+  const userId = user?.id ?? null
   const [cart, setCart] = useState<Cart | null>(null)
   const [loading, setLoading] = useState(false)
 
   const refreshCart = useCallback(async () => {
-    if (!user) {
+    if (userId === null) {
       setCart(null)
       return null
     }
@@ -50,15 +52,15 @@ export function CartProvider({ children }: { children: ReactNode }) {
     } finally {
       setLoading(false)
     }
-  }, [user])
+  }, [userId])
 
   useEffect(() => {
-    if (user) {
+    if (userId !== null) {
       void refreshCart()
     } else {
       setCart(null)
     }
-  }, [user, refreshCart])
+  }, [userId, refreshCart])
 
   useEffect(() => {
     const onSignedOut = () => setCart(null)

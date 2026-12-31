@@ -21,7 +21,11 @@ export function useFetch<T>(load: (signal: AbortSignal) => Promise<T>, deps: unk
     const controller = new AbortController()
     setState((previous) => ({ ...previous, error: null, loading: true }))
     load(controller.signal).then(
-      (data) => setState({ data, error: null, loading: false }),
+      (data) => {
+        // An answer for a request that was cancelled (or whose page is gone) must not replace newer state.
+        if (controller.signal.aborted) return
+        setState({ data, error: null, loading: false })
+      },
       (error: unknown) => {
         if (controller.signal.aborted) return
         const message = error instanceof ApiError ? error.message : 'Something went wrong. Please try again.'

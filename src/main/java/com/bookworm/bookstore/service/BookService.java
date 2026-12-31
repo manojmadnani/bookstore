@@ -18,6 +18,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -115,7 +116,13 @@ public class BookService {
         }
         Book book = new Book();
         apply(book, input);
-        return BookResponse.from(books.save(book));
+        try {
+            return BookResponse.from(books.saveAndFlush(book));
+        } catch (DataIntegrityViolationException e) {
+            // Two requests with the same ISBN at the same moment: both passed the check above,
+            // the database unique key stopped the second one
+            throw isbnTaken();
+        }
     }
 
     /** Copies sold and active are not changed here. */

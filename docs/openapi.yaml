@@ -43,7 +43,8 @@ info:
     `PENDING_PAYMENT` -> `CONFIRMED` (payment success) -> `CANCELLED` (within 48 hours of confirmation).
     - Creating an order (`POST /orders`) does not take stock or gift points.
     - A successful payment confirms the order, reduces stock, increases `copiesSold`, deducts the
-      gift points and empties the cart.
+      gift points and removes the paid books from the cart (only the ordered quantity of each book;
+      other books, and copies added after the order was created, stay in the cart).
     - Cancelling returns the stock and the gift points, reduces `copiesSold`, and marks the payment `REFUNDED`.
     - Only a `CONFIRMED` order can be cancelled. An unpaid `PENDING_PAYMENT` order cannot (`409`).
 
@@ -619,7 +620,8 @@ paths:
       description: |
         Creates an order in `PENDING_PAYMENT` status from the caller's cart. The server copies the
         address, the book titles and the prices into the order and calculates all amounts in the
-        same way as `/checkout/quote`. The cart is kept until the payment succeeds.
+        same way as `/checkout/quote`. The cart is kept until the payment succeeds; then only the
+        ordered books are removed from it.
         Stock and gift points are checked here and again when the payment is made.
       requestBody:
         required: true
@@ -694,7 +696,9 @@ paths:
       description: |
         Only for an order in `PENDING_PAYMENT`. The amount is always the order `total`; it is not sent.
         - `tok_success`: payment `SUCCESS`, the order becomes `CONFIRMED`, stock is reduced,
-          `copiesSold` is increased, gift points are deducted and the cart is emptied.
+          `copiesSold` is increased, gift points are deducted and the paid books are removed from the
+          cart (for each book in the order, its ordered quantity is taken off the cart line; the line is
+          deleted when nothing is left, and other books in the cart are not touched).
         - `tok_decline`: payment `DECLINED`, the order stays `PENDING_PAYMENT` and the customer can try again.
         Both give `201`, because a payment record is created. Check `payment.status`.
       requestBody:
@@ -1085,13 +1089,28 @@ components:
           description: Text, so that a leading zero is kept.
           example: '560001'
 
+    # One flat object (not allOf + AddressInput): AddressInput has `additionalProperties: false`, and in
+    # OpenAPI 3.0 that setting does not see the `id` declared in the other allOf branch, so no response
+    # with an `id` would be valid.
     Address:
-      allOf:
-        - type: object
-          required: [id]
-          properties:
-            id: { type: integer, format: int64, readOnly: true }
-        - $ref: '#/components/schemas/AddressInput'
+      type: object
+      required: [id, firstName, lastName, email, phoneCountryCode, phoneNumber, addressLine, city, state, country, pinCode]
+      properties:
+        id: { type: integer, format: int64, readOnly: true }
+        firstName: { type: string, minLength: 1, maxLength: 100 }
+        lastName: { type: string, minLength: 1, maxLength: 100 }
+        email: { type: string, format: email, maxLength: 255 }
+        phoneCountryCode: { type: string, pattern: '^\+[0-9]{1,4}$', example: '+91' }
+        phoneNumber: { type: string, pattern: '^[0-9]{6,15}$', example: '9876543210' }
+        addressLine: { type: string, minLength: 1, maxLength: 255 }
+        city: { type: string, minLength: 1, maxLength: 100 }
+        state: { type: string, minLength: 1, maxLength: 100 }
+        country: { type: string, minLength: 1, maxLength: 100, example: India }
+        pinCode:
+          type: string
+          pattern: '^[0-9]{3,10}$'
+          description: Text, so that a leading zero is kept.
+          example: '560001'
 
     # ----- Checkout
     QuoteRequest:

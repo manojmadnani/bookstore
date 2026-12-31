@@ -8,6 +8,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.Locale;
 
 @Entity
 @Table(name = "coupons")
@@ -31,7 +32,7 @@ public class Coupon {
 
     public Long getId() { return id; }
     public String getCode() { return code; }
-    public void setCode(String code) { this.code = code == null ? null : code.toUpperCase(); }
+    public void setCode(String code) { this.code = code == null ? null : code.toUpperCase(Locale.ROOT); }
     public BigDecimal getDiscountAmount() { return discountAmount; }
     public void setDiscountAmount(BigDecimal discountAmount) { this.discountAmount = discountAmount; }
     public Instant getExpiresAt() { return expiresAt; }
