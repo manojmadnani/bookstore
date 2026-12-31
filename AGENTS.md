@@ -25,6 +25,8 @@ PostgreSQL, React.
 - Create the PostgreSQL databases `bookstore` and `bookstore_test` first.
 - Run: `./mvnw spring-boot:run`. Test: `./mvnw test` (uses `bookstore_test` only). It also writes the JaCoCo line-coverage
   report to `target/site/jacoco/index.html` (numbers in `target/site/jacoco/jacoco.csv`).
+- API docs: http://localhost:8081/swagger-ui.html shows `docs/openapi.yaml` (the Maven build copies it to `/openapi.yaml`;
+  there is only one copy in the repository). Authorize with the token from `POST /api/auth/login`.
 - User interface (needs Node.js 20.19 or newer; run in `frontend/`): `npm install` once, then `npm run dev` (open
   http://localhost:5173; `/api` goes to the backend on port 8081 through the Vite proxy, so start the backend first).
   Test: `npm test` (runs Vitest component tests). Production build: `npm run build` (type check and Vite build, output in `frontend/dist/`).

@@ -68,7 +68,7 @@ Points where the spec or the case leaves room, and how the automated test treats
 - **TC-18:** the message `must be 1 or more` is only an example in the spec (`BadRequest` response). The API now uses
   exactly that text for `quantity`.
 - **TC-03:** the case only asks for 400. For an extra field the API answers code `BAD_REQUEST` with no `details`;
-  the spec example for 400 shows `VALIDATION_FAILED` with `details`.
+  the spec now shows this answer as a second example of the 400 response.
 - **TC-33:** the stock is made short by a direct database update in `PaymentTest`, not by another customer's payment.
   The result checked is the same. The race itself is TC-34.
 - **TC-35 to TC-38:** time comes from the injected `Clock`; the payment status is read from the database.

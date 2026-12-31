@@ -301,3 +301,33 @@ One short entry per step. Newest at the bottom.
   entity 93.0 %, config 86.7 %, exception 84.2 %. Least covered: `AdminSeeder` (9 lines missed), `GlobalExceptionHandler`
   (6 missed).
 - **Next step:** Decide difference 1 (delivery date), then full project verification or deployment.
+
+## Step 8, follow-up - Decisions on the open differences, and Swagger shows our own spec
+
+- **Done (`docs/openapi.yaml` only, behaviour unchanged):**
+  1. Delivery date: the description now says an order's `estimatedDeliveryDate` is calculated when the order is
+     created and again when the payment succeeds (a decline or a cancel does not change it). The same sentence is on
+     the `Order.estimatedDeliveryDate` field.
+  2. Unknown fields: the `BadRequest` response has two examples, `VALIDATION_FAILED` with `details` and `BAD_REQUEST`
+     (`Failed to read request`) without `details`, and its description says when each is used.
+  3. 405 `METHOD_NOT_ALLOWED`, 406 `NOT_ACCEPTABLE` and 415 `UNSUPPORTED_MEDIA_TYPE` are explained once in the
+     "Errors" part of the API description, not on each endpoint.
+- **Done (Swagger):**
+  - Only one copy of the contract: `docs/openapi.yaml`. `pom.xml` (maven-resources-plugin, phase `process-resources`)
+    copies it to `target/classes/static/openapi.yaml`, so the running app serves it at `/openapi.yaml`.
+  - `application.properties`: `springdoc.swagger-ui.url=/openapi.yaml`. `SecurityConfig` lets `/openapi.yaml` through
+    without sign-in. Swagger UI (`/swagger-ui.html`) now shows our spec: our title, tags, the `/api` server
+    (resolved to `http://localhost:8081/api`, so "Try it out" calls the same host) and the Authorize button
+    (`bearerAuth`: paste the token from `POST /auth/login`; the token stays after a reload).
+  - Checked on the running app, including a headless Edge render of the Swagger page: title, server `/api`,
+    Authorize button, 9 tag sections.
+- **Decisions:**
+  - The code-generated document (`/v3/api-docs`, `OpenApiConfig`, `SwaggerBearerTest`) stays as it was. springdoc
+    disabled it together with `/v3/api-docs/swagger-config`, which Swagger UI needs, so it cannot be switched off
+    alone. Nobody reads it any more; the Swagger page shows our file.
+  - Existing tests changed: none. New: `SwaggerSpecTest` (2 tests): `/openapi.yaml` is served without sign-in and is
+    the same text as `docs/openapi.yaml`; the Swagger page opens without sign-in and its config points to
+    `/openapi.yaml`.
+- **Test result:** Redocly lint of `docs/openapi.yaml`: valid, 12 warnings (same as Step 2: style only). Backend
+  `./mvnw test`: 196 tests, 0 failures (was 194). Line coverage 95.28 %. Frontend not touched.
+- **Next step:** Full project verification or deployment.

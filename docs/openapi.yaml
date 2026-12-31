@@ -28,7 +28,10 @@ info:
 
     ## Delivery date
     - Each book has `deliveryDays`. `estimatedDeliveryDate` = today + `deliveryDays`.
-    - An order's `estimatedDeliveryDate` is the latest date among its books, fixed when the order is created.
+    - An order's `estimatedDeliveryDate` is the latest date among its books (today + the largest
+      `deliveryDays`). It is calculated when the order is created, and calculated again when the
+      payment succeeds, so a confirmed order shows a date counted from the day of payment. A declined
+      payment, and a cancel, do not change it.
 
     ## Payment (simulated)
     - Methods: `CREDIT_CARD`, `DEBIT_CARD`, `UPI`, `WALLET`.
@@ -47,6 +50,11 @@ info:
     ## Errors
     Every error uses the `Error` schema. Codes `400, 401, 403, 404, 409` are listed on each
     endpoint where they can happen. A code that cannot happen for an endpoint is not listed.
+
+    Three more answers can come from any endpoint and are not listed on each one. They use the
+    same `Error` schema, with the code `METHOD_NOT_ALLOWED` (`405`, the path exists but not for
+    that HTTP method), `NOT_ACCEPTABLE` (`406`, the `Accept` header does not allow JSON) and
+    `UNSUPPORTED_MEDIA_TYPE` (`415`, the request body is not `application/json`).
 
     ## Pagination
     List endpoints with `page` and `size` return a page object. `page` starts at 1.
@@ -800,16 +808,28 @@ components:
 
   responses:
     BadRequest:
-      description: Validation failed. `details` lists each field.
+      description: >
+        The request is not valid. A field that fails validation gives `VALIDATION_FAILED`, and `details`
+        lists each field. A body that cannot be read (broken JSON, an unknown field, or a value of the
+        wrong type, such as text for a number) gives `BAD_REQUEST` and has no `details`.
       content:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }
-          example:
-            status: 400
-            code: VALIDATION_FAILED
-            message: Request is not valid.
-            details:
-              - { field: quantity, message: must be 1 or more }
+          examples:
+            validationFailed:
+              summary: A field is not valid
+              value:
+                status: 400
+                code: VALIDATION_FAILED
+                message: Request is not valid.
+                details:
+                  - { field: quantity, message: must be 1 or more }
+            badRequest:
+              summary: The body cannot be read (no details)
+              value:
+                status: 400
+                code: BAD_REQUEST
+                message: Failed to read request
     Unauthorized:
       description: No token, or the token is invalid, expired or already signed out (`UNAUTHORIZED`).
       content:
@@ -1174,7 +1194,10 @@ components:
         discount: { $ref: '#/components/schemas/Money' }
         pointsUsed: { type: integer, minimum: 0 }
         total: { $ref: '#/components/schemas/Money' }
-        estimatedDeliveryDate: { type: string, format: date }
+        estimatedDeliveryDate:
+          type: string
+          format: date
+          description: Calculated when the order is created, and again when the payment succeeds.
         createdAt: { type: string, format: date-time }
         confirmedAt:
           type: string
