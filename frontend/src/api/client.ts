@@ -1,15 +1,26 @@
 // The only place that talks to the backend. All paths are relative to /api (see docs/openapi.yaml).
 import { clearSession, getToken } from '../auth/session'
 import type {
+  Address,
+  AddressInput,
   ApiErrorDetail,
   Book,
   BookPage,
   BookSearch,
   Brand,
+  BuyAgainResult,
+  Cart,
   CartItem,
   Category,
   LoginRequest,
   LoginResponse,
+  Order,
+  OrderCreate,
+  OrderPage,
+  PaymentRequest,
+  PaymentResult,
+  Quote,
+  QuoteRequest,
   RegisterRequest,
   User,
 } from './types'
@@ -112,6 +123,30 @@ export const api = {
     request<BookPage>('GET', `/books/${id}/related`, { query: { size }, signal }),
 
   // Cart
+  getCart: (signal?: AbortSignal) => request<Cart>('GET', '/cart', { signal }),
   addCartItem: (bookId: number, quantity: number) =>
     request<CartItem>('POST', '/cart/items', { body: { bookId, quantity } }),
+  updateCartItem: (id: number, quantity: number) =>
+    request<CartItem>('PUT', `/cart/items/${id}`, { body: { quantity } }),
+  deleteCartItem: (id: number) => request<void>('DELETE', `/cart/items/${id}`),
+
+  // Addresses
+  listAddresses: (signal?: AbortSignal) => request<Address[]>('GET', '/addresses', { signal }),
+  createAddress: (body: AddressInput) => request<Address>('POST', '/addresses', { body }),
+  updateAddress: (id: number, body: AddressInput) => request<Address>('PUT', `/addresses/${id}`, { body }),
+  deleteAddress: (id: number) => request<void>('DELETE', `/addresses/${id}`),
+
+  // Checkout
+  quoteCheckout: (body?: QuoteRequest, signal?: AbortSignal) =>
+    request<Quote>('POST', '/checkout/quote', { body: body ?? {}, signal }),
+
+  // Orders
+  createOrder: (body: OrderCreate) => request<Order>('POST', '/orders', { body }),
+  listOrders: (page = 1, size = 10, signal?: AbortSignal) =>
+    request<OrderPage>('GET', '/orders', { query: { page, size }, signal }),
+  getOrder: (id: number, signal?: AbortSignal) => request<Order>('GET', `/orders/${id}`, { signal }),
+  payOrder: (id: number, body: PaymentRequest) =>
+    request<PaymentResult>('POST', `/orders/${id}/payments`, { body }),
+  cancelOrder: (id: number) => request<Order>('POST', `/orders/${id}/cancel`),
+  buyAgain: (id: number) => request<BuyAgainResult>('POST', `/orders/${id}/buy-again`),
 }

@@ -1,4 +1,4 @@
-// Types copied from docs/openapi.yaml (only the parts used by this part of the interface).
+// Types copied from docs/openapi.yaml.
 
 export type BookFormat = 'PAPERBACK' | 'HARDCOVER' | 'EBOOK'
 
@@ -93,6 +93,138 @@ export interface CartItem {
   book: Book
   quantity: number
   lineTotal: number
+}
+
+export interface Cart {
+  items: CartItem[]
+  subtotal: number
+}
+
+export interface AddressInput {
+  firstName: string
+  lastName: string
+  email: string
+  phoneCountryCode: string
+  phoneNumber: string
+  addressLine: string
+  city: string
+  state: string
+  country: string
+  pinCode: string
+}
+
+export interface Address extends AddressInput {
+  id: number
+}
+
+export interface QuoteRequest {
+  couponCode?: string
+  pointsToUse?: number
+}
+
+export interface Quote {
+  items: CartItem[]
+  subtotal: number
+  taxRate: number
+  tax: number
+  deliveryCharge: number
+  couponCode: string | null
+  discount: number
+  pointsUsed: number
+  total: number
+  giftPointsAvailable: number
+  estimatedDeliveryDate: string
+}
+
+export interface OrderCreate {
+  addressId: number
+  couponCode?: string
+  pointsToUse?: number
+}
+
+export interface ShippingAddress {
+  firstName: string
+  lastName: string
+  email: string
+  phone: string
+  addressLine: string
+  city: string
+  state: string
+  country: string
+  pinCode: string
+}
+
+export interface OrderItem {
+  bookId: number
+  title: string
+  unitPrice: number
+  quantity: number
+  lineTotal: number
+}
+
+export type OrderStatus = 'PENDING_PAYMENT' | 'CONFIRMED' | 'CANCELLED'
+
+export interface Order {
+  id: number
+  status: OrderStatus
+  shippingAddress: ShippingAddress
+  items: OrderItem[]
+  subtotal: number
+  tax: number
+  deliveryCharge: number
+  couponCode: string | null
+  discount: number
+  pointsUsed: number
+  total: number
+  estimatedDeliveryDate: string
+  createdAt: string
+  confirmedAt?: string | null
+  cancelledAt?: string | null
+}
+
+export interface OrderPage {
+  items: Order[]
+  page: number
+  size: number
+  totalItems: number
+  totalPages: number
+}
+
+export type PaymentMethod = 'CREDIT_CARD' | 'DEBIT_CARD' | 'UPI' | 'WALLET'
+
+export type PaymentStatus = 'SUCCESS' | 'DECLINED' | 'REFUNDED'
+
+export interface PaymentRequest {
+  method: PaymentMethod
+  token: 'tok_success' | 'tok_decline'
+}
+
+export interface Payment {
+  id: number
+  orderId: number
+  method: PaymentMethod
+  status: PaymentStatus
+  amount: number
+  reference: string
+  createdAt: string
+  refundedAt?: string | null
+}
+
+export interface PaymentResult {
+  payment: Payment
+  order: Order
+}
+
+export interface BuyAgainSkipped {
+  bookId: number
+  title: string
+  reason?: string
+}
+
+export interface BuyAgainResult {
+  added: CartItem[]
+  skipped: BuyAgainSkipped[]
+  cart?: Cart
 }
 
 export interface ApiErrorDetail {

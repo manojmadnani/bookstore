@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
+import { useCart } from '../context/CartContext'
 
 function BookIcon() {
   return (
@@ -16,7 +17,17 @@ function UserIcon() {
     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
       <circle cx="12" cy="12" r="9.5" />
       <circle cx="12" cy="10" r="3" />
-      <path d="M6 18.5c1.5-3 4-4 6-4s4.500 1 6 4" />
+      <path d="M6 18.5c1.5-3 4-4 6-4s4.5 1 6 4" />
+    </svg>
+  )
+}
+
+function CartIcon() {
+  return (
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
+      <circle cx="9" cy="20" r="1.5" />
+      <circle cx="18" cy="20" r="1.5" />
+      <path d="M2.5 3.5h3l2.2 11.2a1.5 1.5 0 0 0 1.5 1.3h8.6a1.5 1.5 0 0 0 1.5-1.1L21.5 7H6.5" />
     </svg>
   )
 }
@@ -88,6 +99,10 @@ function UserMenu() {
             {user.firstName} {user.lastName}
           </p>
           <p className="user-menu-email">{user.email}</p>
+          <p className="user-menu-points">Gift Points: {user.giftPoints ?? 0}</p>
+          <Link to="/orders" className="btn btn-secondary btn-block" onClick={() => setOpen(false)} style={{ marginBottom: '0.5rem' }}>
+            My Orders
+          </Link>
           <button type="button" className="btn btn-secondary btn-block" onClick={handleSignOut} disabled={signingOut}>
             {signingOut ? 'Signing out…' : 'Sign out'}
           </button>
@@ -98,13 +113,28 @@ function UserMenu() {
 }
 
 export function Header() {
+  const { itemCount } = useCart()
+
   return (
     <header className="app-header">
-      <Link to="/" className="brand">
-        <BookIcon />
-        <span>Book Worm</span>
-      </Link>
-      <UserMenu />
+      <div className="header-left">
+        <Link to="/" className="brand">
+          <BookIcon />
+          <span>Book Worm</span>
+        </Link>
+        <nav className="header-nav" aria-label="Main navigation">
+          <Link to="/orders" className="header-nav-link">
+            My Orders
+          </Link>
+        </nav>
+      </div>
+      <div className="header-right">
+        <Link to="/cart" className="icon-button header-cart" aria-label={`Shopping cart, ${itemCount} items`}>
+          <CartIcon />
+          {itemCount > 0 && <span className="cart-badge">{itemCount > 99 ? '99+' : itemCount}</span>}
+        </Link>
+        <UserMenu />
+      </div>
     </header>
   )
 }

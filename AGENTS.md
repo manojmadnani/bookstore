@@ -26,7 +26,7 @@ PostgreSQL, React.
 - Run: `./mvnw spring-boot:run`. Test: `./mvnw test` (uses `bookstore_test` only).
 - User interface (needs Node.js 20.19 or newer; run in `frontend/`): `npm install` once, then `npm run dev` (open
   http://localhost:5173; `/api` goes to the backend on port 8081 through the Vite proxy, so start the backend first).
-  Production build: `npm run build` (type check and Vite build, output in `frontend/dist/`).
+  Test: `npm test` (runs Vitest component tests). Production build: `npm run build` (type check and Vite build, output in `frontend/dist/`).
 
 
 

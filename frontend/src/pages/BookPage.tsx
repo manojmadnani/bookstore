@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { api, ApiError } from '../api/client'
 import { useAuth } from '../auth/AuthContext'
+import { useCart } from '../context/CartContext'
 import { BookCard } from '../components/BookCard'
 import { Cover } from '../components/Cover'
 import { Empty, ErrorMessage, Loading } from '../components/Status'
@@ -30,6 +31,7 @@ export function BookPage() {
   const bookId = Number(params.id)
   const validId = Number.isInteger(bookId) && bookId > 0
   const { user } = useAuth()
+  const { addItem } = useCart()
   const navigate = useNavigate()
   const location = useLocation()
   const [adding, setAdding] = useState(false)
@@ -53,7 +55,7 @@ export function BookPage() {
     setAdding(true)
     setCartMessage(null)
     try {
-      await api.addCartItem(bookId, 1)
+      await addItem(bookId, 1)
       setCartMessage({ text: 'Added to your cart.', error: false })
     } catch (error) {
       const text = error instanceof ApiError ? error.message : 'Could not add the book to your cart.'

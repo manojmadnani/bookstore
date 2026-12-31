@@ -225,3 +225,20 @@ One short entry per step. Newest at the bottom.
   page (1584 px) and of a filtered catalogue (390 px) were compared with the wireframes. Test user `uitest...@example.com`
   was left in the local `bookstore` database with one cart line. Backend tests were not run (no backend change).
 - **Next step:** Step 7, part 2: cart icon with count, My Orders, cart, checkout and payment screens.
+
+## Step 7, part 2 - User interface: cart, checkout, payment, confirmation, and orders
+
+- **Done:** Completed user interface for cart, checkout, payment simulation, purchase confirmation, and order history in `frontend/`.
+  - Added `CartContext` and updated `Header`: Cart icon with item count badge updating on add, update, remove, and checkout completion; "My Orders" link in header.
+  - Cart and checkout (`/cart`, `/checkout`): Displays cart lines with quantity adjustment and removal; saved address selection and new address creation (`GET`/`POST /addresses`); server-driven quote (`POST /checkout/quote`) showing subtotal, tax, free delivery, coupon discount, gift points redemption, and grand total. Totals are never calculated client-side.
+  - Simulated payment dialog (`PaymentModal`): Allows selecting payment method (Credit Card, Debit card, UPI, Wallet) and test outcome (`tok_success` / `tok_decline`) without collecting real card numbers or CVVs. Disables pay button during processing and allows retry on decline with server message display.
+  - Confirmation screen (`ConfirmationModal`): Displays purchased items, total paid, and estimated delivery date with link to continue shopping.
+  - My Orders (`/orders`): Displays user's order history, Buy Again action (adds available books to cart and reports skipped items), order cancellation within 48h window for confirmed orders, and "Continue to Pay" for pending payment orders.
+  - Added Vitest + Testing Library component test suite for Register, Login, Cart Totals (server quotes and coupon discount), and Payment decline flow.
+  - Updated `AGENTS.md` with the `npm test` frontend command.
+- **Decisions:**
+  - Amounts and totals are strictly derived from `/checkout/quote` and `/orders` responses and never computed in the browser.
+  - Payment is explicitly noted as simulated and uses only test tokens `tok_success` / `tok_decline` per OpenAPI contract.
+- **Problems:** None.
+- **Test result:** `npm test` passed (4 test files, 8 tests, 0 failures). `npm run build` (TypeScript check and Vite production build) passed with 0 errors or warnings.
+- **Next step:** Full project verification or deployment.
