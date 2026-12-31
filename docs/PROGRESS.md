@@ -433,3 +433,26 @@ For both points a test that fails was written first, and then the fix.
   866 lines; branches 90.73 %); the 2 new lines not covered are the "user not found" branch of `buyAgain`, which a
   signed-in token cannot reach. Frontend `npm test`: 26 tests, 0 failures (was 23). `npm run build`: passed.
 - **Next step:** Full project verification or deployment.
+
+## Step 10 - README
+
+- **Done:** Wrote `README.md` (it was one line). It starts with a numbered index with links, and has: purpose and
+  features (F1 to F15), a Mermaid architecture diagram and a Mermaid data model diagram, set-up for Windows and Mac
+  (Java 21, Node.js 20.19+, PostgreSQL with `bookstore` and `bookstore_test`, `.env`), how to run the backend
+  (port 8081), the user interface (`frontend/`) and all the tests, how to open Swagger and sign in, the payment test
+  values (`tok_success`, `tok_decline`) and the coupon `BOOK100`, a table of the 29 endpoints with a link to
+  `docs/openapi.yaml`, security decisions, test results, known limits and future work, troubleshooting, a list of
+  the documents, and the section "How I used IBM Bob" exactly as written by the owner (including its original line
+  break and spacing). No code was changed.
+- **Decisions:** The example database user is `bookworm` and is the owner of both databases, so Flyway can create
+  tables on any PostgreSQL version. Windows commands use `.\mvnw.cmd` (PowerShell), Mac commands use `./mvnw`.
+  No password, token or secret is in the file (only placeholders). The "future work" part lists moving the sample data
+  out of `V2__sample_data.sql` into a separate script.
+- **Problems:** None. Port 8081 was already used by a backend that was running on the laptop, so the extra
+  `spring-boot:run` for the check stopped with "port in use" (this is in the Troubleshooting table); the running one
+  answered `/api/books`, `/swagger-ui.html` and `/openapi.yaml` with 200.
+- **Test result:** Commands checked on this Windows machine: `.\mvnw.cmd -v` (Java 21), `.\mvnw.cmd test`: 208 tests,
+  0 failures, line coverage 95.15 % (824 of 866 lines, from `jacoco.csv`); `npm test` in `frontend`: 26 tests, 0
+  failures. The Mac commands (`brew`, `./mvnw`, `openssl`, `export`) were not run (no Mac here); the Homebrew
+  formula names `openjdk@21` and `postgresql@17` were checked on formulae.brew.sh.
+- **Next step:** Full project verification or deployment.
