@@ -134,3 +134,49 @@ One short entry per step. Newest at the bottom.
   customer using another's cart, address or order. Each test runs in a rolled-back transaction.
 - **Next step:** Step 6, payments, cancel, buy-again and `/recommendations`.
 
+## Step 6 - Payments, cancel, buy-again and recommendations
+
+- **Done:** 4 endpoints from `docs/openapi.yaml`: `POST /orders/{id}/payments`, `POST /orders/{id}/cancel`,
+  `POST /orders/{id}/buy-again`, `GET /recommendations`. New: `PaymentService` (pay and cancel), `BuyAgainService`,
+  `RecommendationService`, `RecommendationController`, `ClockConfig` (injectable `Clock`), `PaymentRepository`, DTO
+  records; new queries in the order, book, user and cart repositories. `OrderController` has the three order endpoints.
+- **Decisions:**
+  - Payment is one transaction. Order of work: lock the order row (`select ... for update`), check it is
+    `PENDING_PAYMENT`, reduce stock and add `copiesSold` (books in id order), use the gift points, empty the cart,
+    confirm the order, save the `SUCCESS` payment. Any failure rolls everything back, also the payment record.
+  - Stock and gift points use conditional updates (`... where stock >= :q`, `... where gift_points >= :p`), so they
+    never go below zero. The second of two concurrent payments waits for the row lock, then sees the new value.
+  - Errors (all 409): order not pending `ORDER_NOT_PAYABLE` (also for a confirmed or cancelled order);
+    `INSUFFICIENT_STOCK`; `BOOK_UNAVAILABLE` (book hidden after the order was made); `INSUFFICIENT_GIFT_POINTS`.
+  - `tok_decline` saves a `DECLINED` payment, answers 201 and leaves the order `PENDING_PAYMENT` and everything
+    else unchanged; the customer can pay again. The amount is always the order total.
+  - The estimated delivery date is calculated again when the payment succeeds (today + the longest delivery days),
+    so the confirmation shows a date counted from the payment. The whole cart is emptied, as the task says.
+  - Cancel: only `CONFIRMED`, and only until `confirmedAt` + 48 hours (exactly 48 hours is still allowed; one second
+    later gives 409 `CANCEL_WINDOW_EXPIRED`). A second cancel or a pending order gives 409 `ORDER_NOT_CANCELLABLE`.
+    It gives back stock and gift points, reduces `copiesSold`, marks the payment `REFUNDED` with `refundedAt`, sets
+    the order `CANCELLED`. A hidden book gets its stock back too. Locking is the same as for payment.
+  - "Now" comes from an injected `Clock` (`Clock.systemDefaultZone()`); tests replace it with a `MutableClock`.
+  - Buy again works for an order in any status. A hidden book is skipped (`BOOK_UNAVAILABLE`); a book where cart
+    quantity + ordered quantity is more than the stock is skipped (`INSUFFICIENT_STOCK`); added quantities are added
+    to an existing cart line. If nothing can be added: 409 `NOTHING_ADDED`, cart unchanged.
+  - Recommendations: active books in the categories of the caller's `CONFIRMED` orders, without any book in those
+    orders, by `copiesSold` then id, paged. If there is no history, or nothing is left, the bestsellers the caller
+    has not bought. Pending, declined and cancelled orders do not count as history.
+- **Problems:** The test transaction is shared by all requests of one test, so a bulk update left a stale `Book` in the
+  persistence context. The test helpers write and clear it after every request. Rules that need a real rollback
+  (several books, points failing after stock) cannot be checked in a rolled-back test, so they are in the new
+  `PaymentConcurrencyTest`.
+- **Test result:** 172 tests, 0 failures (`./mvnw test`, database `bookstore_test`, run twice): 132 from before plus 40
+  new (payment 11, cancel 8, buy-again and recommendations 16, real transactions 5). Rules covered: success
+  changes everything once; decline changes nothing; second payment 409; stock short 409 and nothing changed;
+  hidden book 409; strict request body; cancel inside the window, 1 second before, exactly 48 hours, 1 second after;
+  cancel twice; stock, points, `copiesSold` and refund after cancel; buy again (hidden, low stock, existing line,
+  nothing added, any order status); recommendations (history, several categories, nothing left, no history, hidden,
+  only confirmed orders, paging). `PaymentConcurrencyTest` runs without a test transaction: two payments for the
+  last copy (one 201, one 409, stock 0), the same order paid twice at once, two orders using the same 100 points at
+  once, a later book short rolls back the earlier book, and points short rolls back the stock. It deletes its own
+  users and books after each test; the second full run passed with the same counts, so nothing was left behind.
+- **Next step:** Step 7, the React user interface in `frontend/`.
+
+
