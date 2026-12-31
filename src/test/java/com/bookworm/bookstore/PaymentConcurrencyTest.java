@@ -93,6 +93,9 @@ class PaymentConcurrencyTest extends IntegrationTestBase {
         assertThat(count("select count(*) from payments where order_id in (?, ?)", firstOrder, secondOrder))
                 .isEqualTo(1);
         assertThat(count("select count(*) from cart_items where book_id = ?", book)).isEqualTo(1);   // the loser's
+        // No points were used, so neither customer's 100 points changed
+        assertThat(points(first)).isEqualTo(100);
+        assertThat(points(second)).isEqualTo(100);
     }
 
     @Test

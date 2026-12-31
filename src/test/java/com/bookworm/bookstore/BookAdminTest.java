@@ -141,6 +141,8 @@ class BookAdminTest extends ApiTestBase {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
                 .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("brandId")));
+        flush();
+        assertThat(jdbc.queryForObject("select count(*) from books where isbn = ?", Integer.class, NEW_ISBN)).isZero();
         mvc.perform(json(post("/api/books"), admin,
                         bookJson(NEW_ISBN).replace("\"categoryIds\":[" + fiction + "]",
                                 "\"categoryIds\":[" + fiction + ",99999]")))

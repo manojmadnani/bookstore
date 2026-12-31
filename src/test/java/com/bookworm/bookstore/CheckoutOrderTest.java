@@ -316,6 +316,8 @@ class CheckoutOrderTest extends ShopTestBase {
         createOrder(thief, orderBody(ownersAddress, null, null)).andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("ADDRESS_NOT_FOUND"));
         assertThat(orderCount()).isEqualTo(before);
+        getJson("/api/cart", thief).andExpect(jsonPath("$.items", hasSize(1)))
+                .andExpect(jsonPath("$.items[0].quantity").value(1));
     }
 
     @Test

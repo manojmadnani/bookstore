@@ -256,3 +256,48 @@ One short entry per step. Newest at the bottom.
   - Added tests in `src/test/PendingOrderAndAuth.test.tsx` covering pending order reuse, changed cart behavior, double-click protection, and 401 token expiration session clearing and re-sign-in prompt.
 - **Test result:** `npm test` passed (5 test files, 12 tests, 0 failures). `npm run build` passed with 0 errors or warnings.
 - **Next step:** Full project verification or deployment.
+
+## Step 8 - Test cases, coverage and API check
+
+- **Done:**
+  - Compared the 40 cases in `docs/TEST_CASES.md` with the tests. Added the column **Automated test** (class#method)
+    to that file. 29 cases were already covered; 11 had no complete test and got a new one in `TestCaseGapsTest`
+    (TC-07, 08, 10, 14, 15, 17, 18, 20, 21, 25, 31 - names start with the case id); 5 existing tests got missing checks
+    (TC-13 no book created, TC-27 cart unchanged, TC-34 points unchanged, TC-35 `cancelledAt`, TC-37 copies sold,
+    points, cart and no refund).
+  - Added JaCoCo 0.8.13 to `pom.xml`. `./mvnw test` now writes `target/site/jacoco/index.html` (and `jacoco.csv`).
+  - Started the app (separate temporary schema in the local database, dropped afterwards) and sent 254 requests, one for
+    every documented status of every endpoint plus invalid input. Each answer was checked against `docs/openapi.yaml`:
+    status, documented or not, body schema (required fields, types, enums, patterns, formats, `multipleOf`, extra
+    fields), money with exactly two decimals, `Location` header, sort order, `Content-Type`. The OpenAPI document that
+    springdoc generates (`/v3/api-docs`) was compared with the spec file too.
+  - Added a section "Review against openapi.yaml" at the end of `docs/TEST_CASES.md`.
+- **Bugs found and fixed (in the code, not in the tests):**
+  1. A number type was not exact: `"quantity":"1"`, `1.5`, `"bookId":"2"`, `"pointsToUse":1.5`, `"price":"10.00"` and
+     `"method":1` were accepted, because Jackson converts them. The spec says integer, number and enum, so they must
+     give 400. Fixed with three lines in `application.properties` (`accept-float-as-int=false`,
+     `allow-coercion-of-scalars=false`, `datatype.enum.fail-on-numbers-for-enums=true`). Tests: `RequestTypesTest`
+     (11 tests; 10 of them fail with the old settings).
+  2. The message for a cart `quantity` below 1 was `must be greater than or equal to 1`; TC-18 and the spec example
+     say `must be 1 or more`. Fixed in `CartItemCreate` and `CartItemUpdate`. Test: TC-18.
+- **Differences left open (the running API against `docs/openapi.yaml`):**
+  1. `estimatedDeliveryDate` of an order: the spec says it is fixed when the order is created; the API calculates it
+     again when the payment succeeds (Step 6 decision). Not changed; decide which one is right.
+  2. An unknown field or malformed JSON gives code `BAD_REQUEST` with no `details`; the spec example for 400 is
+     `VALIDATION_FAILED` with `details`. Only the example differs; the status is 400 as documented.
+  3. Answers the spec does not list: 405 `METHOD_NOT_ALLOWED`, 415 `UNSUPPORTED_MEDIA_TYPE`, 406 `NOT_ACCEPTABLE`, 404
+     `NOT_FOUND` for an unknown path (a guest gets 401 there). They use the `Error` format.
+  4. The generated `/v3/api-docs` is poorer than the file: server and paths (`http://localhost:8081` and `/api/...`
+     instead of server `/api`), no 400/401/403/404/409 responses and no `Error` schema, `POST /books` and `POST /orders`
+     shown as 200 (really 201), `POST /cart/items` only 200 (also 201), response type `*/*`, schemas named `...Response`,
+     tags are the controller names, no `required` lists, no `additionalProperties: false`, no `nullable` (for example
+     `couponCode`), `sort` without values, no `multipleOf`, no `uniqueItems`, `minLength` 0 instead of 1 on texts,
+     payment `token` as a pattern instead of an enum. The behaviour is right (checked by the requests); only the
+     generated document is not the contract. `docs/openapi.yaml` stays the contract.
+- **Test cases that do not match the spec:** none. Points where the case leaves room are listed in `docs/TEST_CASES.md`.
+- **Test result:** backend `./mvnw test`: 194 tests, 0 failures (was 172). Frontend `npm test`: 12 tests, 0 failures
+  (unchanged, no frontend change; the app sends real numbers, so the stricter types do not affect it).
+  Backend line coverage (JaCoCo): **95.28 %** (807 of 847 lines). By package: controller 100 %, service 98.7 %, dto 95.8 %,
+  entity 93.0 %, config 86.7 %, exception 84.2 %. Least covered: `AdminSeeder` (9 lines missed), `GlobalExceptionHandler`
+  (6 missed).
+- **Next step:** Decide difference 1 (delivery date), then full project verification or deployment.

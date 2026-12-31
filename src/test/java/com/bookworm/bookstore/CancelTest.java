@@ -75,7 +75,9 @@ class CancelTest extends OrderFlowTestBase {
         long order = confirmedOrder(token);
 
         clock.set(CONFIRMED_AT.plus(LIMIT));
-        cancel(token, order).andExpect(status().isOk());
+        cancel(token, order).andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("CANCELLED"))
+                .andExpect(jsonPath("$.cancelledAt").value("2030-01-12T10:00:00Z"));
 
         assertCancelled(token, order);
     }
@@ -114,6 +116,10 @@ class CancelTest extends OrderFlowTestBase {
 
         assertThat(orderStatus(order)).isEqualTo("PENDING_PAYMENT");
         assertThat(stock(JOY)).isEqualTo(40);
+        assertThat(copiesSold(JOY)).isEqualTo(145);
+        assertThat(points(token)).isEqualTo(100);
+        assertThat(cartLines(token)).isEqualTo(1);
+        assertThat(paymentCount(order, "REFUNDED")).isZero();
     }
 
     @Test
