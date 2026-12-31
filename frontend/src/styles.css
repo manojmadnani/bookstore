@@ -1,0 +1,686 @@
+:root {
+  --bg: #161616;
+  --surface: #262626;
+  --surface-hover: #353535;
+  --border: #393939;
+  --text: #f4f4f4;
+  --muted: #c6c6c6;
+  --link: #78a9ff;
+  --blue: #0f62fe;
+  --blue-hover: #0353e9;
+  --error: #ff8389;
+  --ok: #42be65;
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'IBM Plex Sans', 'Segoe UI', system-ui, -apple-system, Roboto, Helvetica, Arial, sans-serif;
+  font-size: 1rem;
+  line-height: 1.5;
+}
+
+h1,
+h2,
+h3 {
+  font-weight: 400;
+  line-height: 1.25;
+  margin: 0;
+}
+
+h1 {
+  font-size: 1.75rem;
+}
+
+h2 {
+  font-size: 1.5rem;
+}
+
+p {
+  margin: 0 0 0.5rem;
+}
+
+a {
+  color: var(--link);
+}
+
+a:hover {
+  color: #a6c8ff;
+}
+
+:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+.skip-link {
+  position: absolute;
+  left: 0.5rem;
+  top: -4rem;
+  z-index: 20;
+  background: var(--blue);
+  color: #fff;
+  padding: 0.5rem 1rem;
+}
+
+.skip-link:focus {
+  top: 0.5rem;
+}
+
+/* ---------- Header ---------- */
+
+.app-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: 48px;
+  padding: 0 1rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.75rem;
+  color: var(--text);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.brand:hover {
+  color: var(--text);
+}
+
+.header-guest {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.header-link {
+  color: var(--text);
+  text-decoration: none;
+}
+
+.header-link:hover {
+  text-decoration: underline;
+  color: var(--text);
+}
+
+.user-menu {
+  position: relative;
+}
+
+.icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  background: transparent;
+  color: var(--text);
+  border: 0;
+  cursor: pointer;
+}
+
+.icon-button:hover {
+  background: var(--surface-hover);
+}
+
+.user-menu-panel {
+  position: absolute;
+  right: 0;
+  top: 100%;
+  z-index: 10;
+  width: 260px;
+  padding: 1rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+
+.user-menu-name {
+  margin: 0;
+  font-weight: 600;
+}
+
+.user-menu-email {
+  margin-bottom: 1rem;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+/* ---------- Buttons ---------- */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0.5rem 1.25rem;
+  border: 1px solid transparent;
+  color: #fff;
+  font: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.btn:hover {
+  color: #fff;
+}
+
+.btn-primary {
+  background: var(--blue);
+}
+
+.btn-primary:hover {
+  background: var(--blue-hover);
+}
+
+.btn-secondary {
+  background: #4c4c4c;
+}
+
+.btn-secondary:hover {
+  background: #636363;
+}
+
+.btn-small {
+  min-height: 36px;
+  padding: 0.25rem 1rem;
+}
+
+.btn-block {
+  width: 100%;
+}
+
+.btn:disabled {
+  background: #393939;
+  color: #a8a8a8;
+  cursor: not-allowed;
+}
+
+/* ---------- Forms ---------- */
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.field label {
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+
+.field small {
+  color: var(--muted);
+}
+
+input,
+select {
+  width: 100%;
+  min-height: 44px;
+  padding: 0.5rem 0.75rem;
+  background: var(--surface);
+  color: var(--text);
+  border: 0;
+  border-bottom: 1px solid #8d8d8d;
+  border-radius: 0;
+  font: inherit;
+}
+
+input::placeholder {
+  color: #a8a8a8;
+}
+
+.search-box {
+  display: flex;
+  align-items: center;
+  background: var(--surface);
+  border-bottom: 1px solid #8d8d8d;
+}
+
+.search-box input {
+  border: 0;
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  margin: 1.5rem 0;
+}
+
+.form .btn {
+  align-self: flex-start;
+}
+
+.message {
+  padding: 0.75rem 1rem;
+  background: var(--surface);
+  border-left: 4px solid var(--link);
+}
+
+.message p,
+.message ul {
+  margin: 0;
+}
+
+.message-error {
+  border-left-color: var(--error);
+}
+
+.message-ok {
+  border-left-color: var(--ok);
+}
+
+/* ---------- Status messages ---------- */
+
+.status {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 1rem 0;
+  color: var(--muted);
+}
+
+.status-error {
+  flex-wrap: wrap;
+  padding: 0.75rem 1rem;
+  background: var(--surface);
+  border-left: 4px solid var(--error);
+  color: var(--text);
+}
+
+.status-error p {
+  margin: 0;
+}
+
+.status-empty {
+  padding: 1rem 0;
+}
+
+.spinner {
+  width: 18px;
+  height: 18px;
+  border: 2px solid var(--border);
+  border-top-color: var(--link);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation-duration: 3s;
+  }
+}
+
+/* ---------- Pages ---------- */
+
+.page {
+  max-width: 1500px;
+  margin: 0 auto;
+  padding: 1.5rem 1rem 3rem;
+}
+
+.page-narrow {
+  max-width: 480px;
+}
+
+/* ---------- Catalogue ---------- */
+
+.catalogue {
+  display: grid;
+  grid-template-columns: 240px minmax(0, 1fr);
+  gap: 1.5rem;
+  padding: 1rem 1rem 3rem 0;
+}
+
+.category-menu ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.category-menu a {
+  display: block;
+  padding: 0.5rem 1rem;
+  color: var(--text);
+  font-weight: 600;
+  text-decoration: none;
+  border-left: 3px solid transparent;
+}
+
+.category-menu a:hover {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+
+.category-menu a[aria-current='page'] {
+  background: var(--surface);
+  border-left-color: var(--blue);
+}
+
+.filters {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) repeat(5, minmax(0, 1fr));
+  gap: 0.75rem;
+  margin-bottom: 1.5rem;
+}
+
+.book-row {
+  margin-bottom: 2rem;
+}
+
+.book-row h2,
+.results-head h2,
+.related h2 {
+  margin-bottom: 1rem;
+}
+
+.results-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+}
+
+.results-count {
+  color: var(--muted);
+}
+
+.pager {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  margin-top: 1.5rem;
+}
+
+.book-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+  gap: 1.5rem;
+}
+
+/* ---------- Book card ---------- */
+
+.book-card {
+  display: flex;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.book-card-cover {
+  flex: 0 0 148px;
+  display: block;
+  color: #fff;
+  text-decoration: none;
+
+}
+
+.book-card-body {
+  min-width: 0;
+}
+
+.book-card-title {
+  font-size: 1.25rem;
+}
+
+.book-card-title a {
+  color: var(--text);
+  text-decoration: none;
+}
+
+.book-card-title a:hover {
+  text-decoration: underline;
+}
+
+.book-card-author {
+  margin: 0.25rem 0;
+}
+
+.book-card-description {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.book-card-format {
+  margin: 0.75rem 0 0.25rem;
+  font-size: 0.875rem;
+}
+
+.category-links {
+  display: flex;
+  flex-wrap: wrap;
+  list-style: none;
+  margin: 0 0 0.75rem;
+  padding: 0;
+  font-size: 0.875rem;
+}
+
+.category-links li:not(:last-child)::after {
+  content: ',';
+  margin-right: 0.35rem;
+}
+
+.price {
+  margin: 0;
+  font-size: 1.5rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.delivery {
+  font-size: 0.875rem;
+}
+
+/* ---------- Cover ---------- */
+
+.cover {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 2 / 3;
+  width: 100%;
+  padding: 0.75rem;
+  color: #fff;
+  text-align: center;
+  font-weight: 700;
+  font-size: 1.125rem;
+  line-height: 1.2;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+
+.cover-large {
+  font-size: 1.75rem;
+}
+
+/* ---------- Book page ---------- */
+
+.breadcrumb ol {
+  display: flex;
+  flex-wrap: wrap;
+  list-style: none;
+  margin: 0 0 1.5rem;
+  padding: 0;
+}
+
+.breadcrumb li:not(:last-child)::after {
+  content: '/';
+  margin: 0 0.5rem;
+  color: var(--muted);
+}
+
+.book-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 380px;
+  gap: 2rem;
+}
+
+.book-detail {
+  display: flex;
+  gap: 1.5rem;
+  align-items: flex-start;
+  min-width: 0;
+}
+
+.book-detail .cover-large {
+  flex: 0 0 270px;
+  width: 270px;
+}
+
+.book-info {
+  min-width: 0;
+}
+
+.book-author {
+  margin-top: 0.25rem;
+}
+
+.book-description {
+  color: var(--muted);
+}
+
+.price-large {
+  font-size: 2.25rem;
+}
+
+.book-actions {
+  margin: 1.25rem 0 0.5rem;
+}
+
+.book-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem 3rem;
+  margin: 1.5rem 0 0;
+}
+
+.book-facts dt {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.book-facts dd {
+  margin: 0;
+}
+
+.related {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  padding-left: 1.5rem;
+  border-left: 1px solid var(--border);
+}
+
+.related h2 {
+  margin-bottom: 0;
+}
+
+/* ---------- Small screens ---------- */
+
+@media (max-width: 1100px) {
+  .filters {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .field-search {
+    grid-column: 1 / -1;
+  }
+
+  .book-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .related {
+    padding-left: 0;
+    border-left: 0;
+    border-top: 1px solid var(--border);
+    padding-top: 1.5rem;
+  }
+}
+
+@media (max-width: 800px) {
+  .catalogue {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 0.5rem 1rem 3rem;
+  }
+
+  .category-menu ul {
+    display: flex;
+    gap: 0.25rem;
+    overflow-x: auto;
+    padding-bottom: 0.5rem;
+  }
+
+  .category-menu a {
+    white-space: nowrap;
+    border-left: 0;
+    border-bottom: 3px solid transparent;
+  }
+
+  .category-menu a[aria-current='page'] {
+    border-bottom-color: var(--blue);
+  }
+
+  .filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .book-detail {
+    flex-direction: column;
+  }
+
+  .book-detail .cover-large {
+    flex-basis: auto;
+    width: min(270px, 100%);
+  }
+}
+
+@media (max-width: 480px) {
+  .filters {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .book-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .book-card-cover {
+    flex-basis: 110px;
+  }
+
+  .cover {
+    font-size: 0.9rem;
+  }
+}

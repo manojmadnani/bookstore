@@ -180,3 +180,48 @@ One short entry per step. Newest at the bottom.
 - **Next step:** Step 7, the React user interface in `frontend/`.
 
 
+## Step 7, part 1 - User interface: register, sign in, catalogue and book page
+
+- **Done:** React 19 + TypeScript + Vite 8 app in `frontend/` (dependencies: `react`, `react-dom`, `react-router-dom`;
+  dev: `vite`, `@vitejs/plugin-react`, `typescript`, type packages). Dark theme with blue buttons, laid out from the
+  two wireframes. Pages: catalogue (`/`), book (`/books/:id`), sign in (`/login`), register (`/register`). The backend
+  was not changed. `.gitignore` already had `node_modules/` and `frontend/dist/`. `AGENTS.md` has the frontend commands.
+  - All API calls are in one typed client, `src/api/client.ts` (types in `src/api/types.ts`). It uses only these
+    endpoints from `docs/openapi.yaml`: `/auth/register`, `/auth/login`, `/auth/logout`, `/categories`, `/brands`,
+    `/books`, `/books/bestsellers`, `/books/new-launches`, `/books/{id}`, `/books/{id}/related`, `/recommendations`,
+    `POST /cart/items`. In development `/api` goes to `http://localhost:8081` through the Vite proxy
+    (`vite.config.ts`).
+  - The token and the user are kept in `sessionStorage` only (`src/auth/session.ts`). A 401 for a stored token clears it.
+  - Catalogue: category menu on the left; search, language, format, brand, price range and sort; rows Recommended for
+    You (signed in), Bestsellers and New Launches. A category, search or any filter or sort replaces the rows with the
+    matching books (12 per page, Previous / Next). The filters are kept in the address (`?categoryId=...`), so the back
+    button and links work. Category, publisher and language links on a book open the catalogue with that filter.
+  - Book page: cover, title, author, description, publisher, format, categories, price, delivery date, Add to Cart,
+    language, copies sold, Related Reads on the right (3 books). A guest who presses Add to Cart goes to sign in and
+    comes back to the book afterwards. A signed-in user adds 1 copy; errors such as `INSUFFICIENT_STOCK` are shown.
+  - Prices as `₹399.00`, dates as `Mon, 21 Jul`. The cover is a plain colour with the title. Loading, empty and error
+    messages (with "Try again") for every list and page. Every input has a label; the user menu closes with Escape;
+    the layout works down to 390 px wide (the category menu becomes a scrolling row).
+- **Decisions:**
+  - Header has only "Book Worm" and the user menu (Sign in / Register for a guest). My Orders and the cart icon with the
+    count are left for part 2, because they would have nothing to open yet. Wishlist, reviews, ratings and writer
+    pages are left out.
+  - A guest sees Bestsellers in place of Recommended for You, so the page has two rows (Bestsellers, New Launches)
+    instead of showing the same books twice. The row is called "Bestsellers", not "this Month", because the API
+    counts all copies sold.
+  - After registering, the app signs the user in with the same details (register then login), because the API
+    returns no token on register.
+  - The API has no language list, so the Language options are the languages of the first 100 books. Price ranges are
+    fixed (under 200, 200 to 399.99, 400 to 599.99, 600 and above). "Relevance" in the wireframe is "Newest"
+    (`launch_date_desc`, the API default); the other sorts are the ones the API has.
+  - A book with `stock` 0 shows a disabled "Out of stock" button.
+- **Problems:** The wireframe images were first not visible to Bob (outside the workspace); they were attached to
+  the chat afterwards. The headless browser used for screenshots has a minimum width of about 500 px, so the 390 px
+  check was done in a 390 px iframe.
+- **Test result:** No automated frontend tests were asked for. `npm run build` (type check and production build):
+  passes, 36 modules, no errors or warnings. Checked by hand against the running backend (sample data) through the
+  Vite proxy: bestsellers, new launches, related books, search with price range and sort, register, login,
+  recommendations, add to cart, logout (token then gives 401). Headless Edge screenshots of the catalogue and book
+  page (1584 px) and of a filtered catalogue (390 px) were compared with the wireframes. Test user `uitest...@example.com`
+  was left in the local `bookstore` database with one cart line. Backend tests were not run (no backend change).
+- **Next step:** Step 7, part 2: cart icon with count, My Orders, cart, checkout and payment screens.
