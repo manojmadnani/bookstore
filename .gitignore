@@ -1,0 +1,18 @@
+# Secrets
+.env
+
+# Java and Maven
+target/
+*.class
+*.log
+
+# User interface
+node_modules/
+frontend/dist/
+
+# Editors and operating systems
+.idea/
+*.iml
+.vscode/
+.DS_Store
+Thumbs.db
