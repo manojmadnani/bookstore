@@ -49,7 +49,11 @@ class ConcurrentRequestsTest extends IntegrationTestBase {
     @AfterEach
     void cleanUp() {
         for (Long user : userIds) {
+            jdbc.update("delete from payments where order_id in (select id from orders where user_id = ?)", user);
+            jdbc.update("delete from order_items where order_id in (select id from orders where user_id = ?)", user);
+            jdbc.update("delete from orders where user_id = ?", user);
             jdbc.update("delete from cart_items where user_id = ?", user);
+            jdbc.update("delete from addresses where user_id = ?", user);
             jdbc.update("delete from users where id = ?", user);
         }
         for (String isbn : isbns) {
@@ -145,6 +149,70 @@ class ConcurrentRequestsTest extends IntegrationTestBase {
         assertThat(results).extracting(r -> r.getResponse().getStatus()).containsExactlyInAnyOrder(201, 409);
         assertThat(count("select quantity from cart_items where book_id = ?", book)).isEqualTo(2);
     }
+
+    // ---------------------------------------------------------------- buy again
+
+    @Test
+    void twoBuyAgainRequestsAtTheSameTimeMakeOneCartLineWithTheSummedQuantity() throws Exception {
+        long book = newBook(20);
+        String customer = newCustomer();
+        long order = newOrderAndEmptyTheCart(customer, book, 1);
+
+        List<MvcResult> results = atTheSameTime(List.of(
+                () -> postJson(customer, "/api/orders/" + order + "/buy-again", ""),
+                () -> postJson(customer, "/api/orders/" + order + "/buy-again", "")));
+
+        // Both are answered 200 (no 500). One made the line, the other one added to it.
+        assertThat(results).extracting(r -> r.getResponse().getStatus()).containsExactly(200, 200);
+        assertThat(count("select count(*) from cart_items where book_id = ?", book)).isEqualTo(1);
+        assertThat(count("select quantity from cart_items where book_id = ?", book)).isEqualTo(2);
+    }
+
+    @Test
+    void buyAgainAtTheSameTimeAsAnAddOfTheSameBookIsAlsoCountedOnce() throws Exception {
+        long book = newBook(20);
+        String customer = newCustomer();
+        long order = newOrderAndEmptyTheCart(customer, book, 1);
+        String addTwo = "{\"bookId\":" + book + ",\"quantity\":2}";
+
+        List<MvcResult> results = atTheSameTime(List.of(
+                () -> postJson(customer, "/api/orders/" + order + "/buy-again", ""),
+                () -> postJson(customer, "/api/cart/items", addTwo)));
+
+        assertThat(results).extracting(r -> r.getResponse().getStatus()).allMatch(status -> status < 300);
+        assertThat(count("select count(*) from cart_items where book_id = ?", book)).isEqualTo(1);
+        assertThat(count("select quantity from cart_items where book_id = ?", book)).isEqualTo(3);
+    }
+
+    @Test
+    void buyAgainAtTheSameTimeStillChecksTheStockOfTheWholeLine() throws Exception {
+        long book = newBook(3);
+        String customer = newCustomer();
+        long order = newOrderAndEmptyTheCart(customer, book, 2);
+
+        List<MvcResult> results = atTheSameTime(List.of(
+                () -> postJson(customer, "/api/orders/" + order + "/buy-again", ""),
+                () -> postJson(customer, "/api/orders/" + order + "/buy-again", "")));
+
+        // 2 + 2 is more than the 3 copies: the second request has nothing it can add (409 NOTHING_ADDED)
+        assertThat(results).extracting(r -> r.getResponse().getStatus()).containsExactlyInAnyOrder(200, 409);
+        assertThat(count("select quantity from cart_items where book_id = ?", book)).isEqualTo(2);
+    }
+
+    /** Puts the book in the cart, creates an order from it (so the order has the book), then empties the cart. */
+    private long newOrderAndEmptyTheCart(String token, long book, int quantity) throws Exception {
+        postJson(token, "/api/cart/items", "{\"bookId\":" + book + ",\"quantity\":" + quantity + "}");
+        MvcResult address = postJson(token, "/api/addresses", """
+                {"firstName":"Asha","lastName":"Rao","email":"asha@example.com","phoneCountryCode":"+91",
+                "phoneNumber":"9876543210","addressLine":"12 MG Road","city":"Bengaluru","state":"Karnataka",
+                "country":"India","pinCode":"560001"}""");
+        long addressId = ((Number) JsonPath.read(address.getResponse().getContentAsString(), "$.id")).longValue();
+        MvcResult order = postJson(token, "/api/orders", "{\"addressId\":" + addressId + "}");
+        assertThat(order.getResponse().getStatus()).isEqualTo(201);
+        jdbc.update("delete from cart_items where book_id = ?", book);
+        return ((Number) JsonPath.read(order.getResponse().getContentAsString(), "$.id")).longValue();
+    }
+
 
     // ---------------------------------------------------------------- helpers
 

@@ -9,6 +9,7 @@ import { Header } from '../components/Header'
 import { CartProvider } from '../context/CartContext'
 import { CartPage } from '../pages/CartPage'
 import { OrdersPage } from '../pages/OrdersPage'
+import { formatDeliveryDate, formatPrice } from '../lib/format'
 import type { Address, Book, Cart, Order, OrderPage, PaymentResult, Quote, User } from '../api/types'
 
 vi.mock('../api/client', async (importOriginal) => {
@@ -476,5 +477,93 @@ describe('5. The gift points in the user menu are right after payment, cancel an
     // Updating the balance did not ask the server for a new cart or a new quote
     expect(api.getCart).toHaveBeenCalledTimes(1)
     expect(api.quoteCheckout).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('6. The confirmation screen stays after a payment, even when the cart becomes empty', () => {
+  const paidOrder = order({ status: 'CONFIRMED', confirmedAt: '2026-01-01T12:05:00Z' })
+  const paid: PaymentResult = {
+    payment: {
+      id: 7,
+      orderId: 42,
+      method: 'CREDIT_CARD',
+      status: 'SUCCESS',
+      amount: paidOrder.total,
+      reference: 'PAY-1',
+      createdAt: '2026-01-01T12:05:00Z',
+      refundedAt: null,
+    },
+    order: paidOrder,
+  }
+
+  async function expectConfirmation() {
+    const heading = await screen.findByRole('heading', { name: /your purchase of the following reads is successful/i })
+    const dialog = heading.closest('[role="dialog"]') as HTMLElement
+    expect(within(dialog).getByText('Joy of Minimalism', { selector: 'h3' })).toBeInTheDocument()
+    expect(within(dialog).getByText(formatPrice(paidOrder.total))).toBeInTheDocument()
+    expect(within(dialog).getAllByText(formatDeliveryDate(paidOrder.estimatedDeliveryDate)).length).toBeGreaterThan(0)
+    return dialog
+  }
+
+  it('shows the books, total and delivery date from the cart page, and keeps them until Continue your Shopping', async () => {
+    const user = userEvent.setup()
+    vi.mocked(api.getCart).mockResolvedValueOnce(sampleCart).mockResolvedValue(emptyCart)
+    vi.mocked(api.createOrder).mockResolvedValue(order())
+    vi.mocked(api.payOrder).mockResolvedValue(paid)
+    renderCart()
+    await waitForPayNowEnabled()
+    await user.click(screen.getByRole('button', { name: /pay now/i }))
+    const paymentDialog = await screen.findByRole('dialog')
+    await user.click(within(paymentDialog).getByRole('button', { name: /pay now/i }))
+
+    // The cart is empty now, but the confirmation is on the screen
+    const dialog = await expectConfirmation()
+    await waitFor(() => expect(api.getCart).toHaveBeenCalledTimes(2))
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    expect(dialog).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: /your purchase of the following reads is successful/i })).toBeInTheDocument()
+
+    // Only the button closes it; then the cart page shows the empty message
+    await user.click(within(dialog).getByRole('link', { name: /continue your shopping/i }))
+    await waitFor(() => expect(screen.queryByRole('heading', { name: /your purchase/i })).not.toBeInTheDocument())
+    expect(screen.getByText('Your cart is empty.')).toBeInTheDocument()
+  })
+
+  it('shows it also when the cart could not be read again after the payment', async () => {
+    const user = userEvent.setup()
+    vi.mocked(api.getCart)
+      .mockResolvedValueOnce(sampleCart)
+      .mockRejectedValue(new ApiError(500, 'INTERNAL_ERROR', 'Something went wrong. Please try again later.'))
+    vi.mocked(api.createOrder).mockResolvedValue(order())
+    vi.mocked(api.payOrder).mockResolvedValue(paid)
+    renderCart()
+    await waitForPayNowEnabled()
+    await user.click(screen.getByRole('button', { name: /pay now/i }))
+    const paymentDialog = await screen.findByRole('dialog')
+    await user.click(within(paymentDialog).getByRole('button', { name: /pay now/i }))
+
+    await expectConfirmation()
+  })
+
+  it('shows it from Continue to Pay in My Orders, and keeps it until Continue your Shopping', async () => {
+    const user = userEvent.setup()
+    vi.mocked(api.getCart).mockResolvedValue(emptyCart)
+    const pending: OrderPage = { items: [order()], page: 1, size: 10, totalItems: 1, totalPages: 1 }
+    const done: OrderPage = { items: [paidOrder], page: 1, size: 10, totalItems: 1, totalPages: 1 }
+    vi.mocked(api.listOrders).mockResolvedValueOnce(pending).mockResolvedValue(done)
+    vi.mocked(api.payOrder).mockResolvedValue(paid)
+    renderOrders()
+
+    await user.click(await screen.findByRole('button', { name: /continue to pay/i }))
+    const paymentDialog = await screen.findByRole('dialog')
+    await user.click(within(paymentDialog).getByRole('button', { name: /pay now/i }))
+
+    const dialog = await expectConfirmation()
+    await waitFor(() => expect(api.listOrders).toHaveBeenCalledTimes(2))
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    expect(dialog).toBeInTheDocument()
+
+    await user.click(within(dialog).getByRole('link', { name: /continue your shopping/i }))
+    await waitFor(() => expect(screen.queryByRole('heading', { name: /your purchase/i })).not.toBeInTheDocument())
   })
 })

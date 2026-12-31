@@ -8,6 +8,7 @@ import com.bookworm.bookstore.entity.Book;
 import com.bookworm.bookstore.entity.CartItem;
 import com.bookworm.bookstore.entity.Order;
 import com.bookworm.bookstore.entity.OrderItem;
+import com.bookworm.bookstore.entity.User;
 import com.bookworm.bookstore.exception.ApiException;
 import com.bookworm.bookstore.repository.CartItemRepository;
 import com.bookworm.bookstore.repository.OrderRepository;
@@ -38,8 +39,12 @@ public class BuyAgainService {
     /**
      * A hidden book, or a book where the new cart quantity would be more than the stock, is skipped and
      * reported. If no book can be added, the answer is 409 NOTHING_ADDED and the cart is not changed.
+     * The user row is locked first, the same as in {@link CartService#add}, so two requests of the same user
+     * (buy again or add to cart) run one after the other and never make the same cart line twice.
      */
     public BuyAgainResult buyAgain(Long userId, Long orderId) {
+        User user = users.findForUpdate(userId).orElseThrow(
+                () -> new ApiException(HttpStatus.UNAUTHORIZED, "UNAUTHORIZED", "Sign in to continue."));
         Order order = orders.findByIdAndUserId(orderId, userId).orElseThrow(
                 () -> new ApiException(HttpStatus.NOT_FOUND, "ORDER_NOT_FOUND", "No order with this id."));
         List<CartItemResponse> added = new ArrayList<>();
@@ -58,7 +63,7 @@ public class BuyAgainService {
             }
             CartItem line = existing.orElseGet(() -> {
                 CartItem created = new CartItem();
-                created.setUser(users.getReferenceById(userId));
+                created.setUser(user);
                 created.setBook(book);
                 return created;
             });

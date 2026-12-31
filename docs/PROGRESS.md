@@ -400,3 +400,36 @@ Test code (2):
    of the same user at the same moment could still give a 500. Not part of the 13 points.
 
 - **Next step:** Decide the two points above, then full project verification or deployment.
+
+## Code review fixes, follow-up - Confirmation screen and the cart lock in Buy Again
+
+For both points a test that fails was written first, and then the fix.
+
+- **1. Confirmation screen after a payment (frontend).**
+  - Cause: after a payment the paid books left the cart, so `CartPage` returned the "Your cart is empty" page before it
+    reached `ConfirmationModal`. The screen was never shown when the paid books were the whole cart (this was so
+    before the 13 fixes as well).
+  - Fix: `CartPage` builds the confirmation once (`confirmation`) and shows it on every page it can return: the normal
+    page, the empty-cart page and the loading page. It stays until the customer presses "Continue your Shopping", which
+    closes it and goes to the home page. It shows the books, the total paid and the delivery date.
+  - My Orders (Continue to Pay): `OrdersPage` was already right (the modal is not behind an early return). A test now
+    covers it, so it stays that way.
+  - Tests (`CartFixes.test.tsx`, 3 new): the cart page shows the confirmation with books, total and date, keeps it after
+    the cart is read again, and after "Continue your Shopping" shows "Your cart is empty."; the same when reading the
+    cart again fails; My Orders shows it and keeps it. Before the fix the two cart-page tests failed.
+- **2. `BuyAgainService` and the lock (backend).**
+  - Cause: Buy Again read the cart line and then made or changed it without the lock that `CartService.add` has. Two
+    requests of the same user at the same moment could both find no line and both insert it; the second one broke the
+    unique key `(user_id, book_id)` and gave 500.
+  - Fix: `buyAgain` first takes the user row with `UserRepository.findForUpdate` (the same lock as `CartService.add`)
+    and uses that user for new lines. A Buy Again and an add to cart of the same user now also wait for each other.
+  - Tests (`ConcurrentRequestsTest`, 3 new): two Buy Again at once (both 200, one line, summed quantity); Buy Again
+    and an add of the same book at once (one line, summed quantity); the stock of the whole line is still checked (one
+    200 and one 409 `NOTHING_ADDED`). Before the fix all 3 failed.
+  - Check of other places: only `CartService.add` and `BuyAgainService` make cart lines (searched `new CartItem(` and
+    `cartItems.save` in `src/main`). Both take the lock now. `CartService.update` and `delete` change a line that
+    exists and add none, so they cannot break the unique key. `PaymentService` only removes lines; it locks the order.
+- **Test result:** backend `./mvnw test`: 208 tests, 0 failures (was 205). Line coverage (JaCoCo) **95.15 %** (824 of
+  866 lines; branches 90.73 %); the 2 new lines not covered are the "user not found" branch of `buyAgain`, which a
+  signed-in token cannot reach. Frontend `npm test`: 26 tests, 0 failures (was 23). `npm run build`: passed.
+- **Next step:** Full project verification or deployment.

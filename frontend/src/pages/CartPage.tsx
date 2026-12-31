@@ -162,6 +162,19 @@ export function CartPage() {
     }
   }, [])
 
+  // The confirmation after a payment. The paid books can be the whole cart, so the cart is empty by now and
+  // the empty-cart page is shown behind it; the confirmation must be on every one of these pages.
+  // It stays until the customer presses "Continue your Shopping".
+  const confirmation = completedOrder ? (
+    <ConfirmationModal
+      order={completedOrder}
+      onClose={() => {
+        setCompletedOrder(null)
+        navigate('/')
+      }}
+    />
+  ) : null
+
   if (!user) {
     return (
       <div className="page">
@@ -186,6 +199,7 @@ export function CartPage() {
     return (
       <div className="page">
         <Loading label="Loading shopping cart…" />
+        {confirmation}
       </div>
     )
   }
@@ -208,6 +222,7 @@ export function CartPage() {
             Browse Books
           </Link>
         </p>
+        {confirmation}
       </div>
     )
   }
@@ -863,15 +878,7 @@ export function CartPage() {
       )}
 
       {/* Confirmation Modal */}
-      {completedOrder && (
-        <ConfirmationModal
-          order={completedOrder}
-          onClose={() => {
-            setCompletedOrder(null)
-            navigate('/')
-          }}
-        />
-      )}
+      {confirmation}
     </div>
   )
 }
