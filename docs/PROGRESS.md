@@ -98,3 +98,39 @@ One short entry per step. Newest at the bottom.
   every filter and sort, paging, duplicate email (409, also other letter case and the admin email) and
   duplicate ISBN. Each API test runs in a transaction that is rolled back, so the sample data is unchanged.
 - **Next step:** Step 5, cart and addresses (or `/recommendations`, which was left out of this step).
+
+## Step 5 - Cart, addresses, checkout quote and orders (create, list, read)
+
+- **Done:** 12 endpoints from `docs/openapi.yaml`: `GET /cart`, `POST /cart/items`, `PUT` and `DELETE /cart/items/{id}`;
+  `GET` and `POST /addresses`, `PUT` and `DELETE /addresses/{id}`; `POST /checkout/quote`; `POST /orders`,
+  `GET /orders`, `GET /orders/{id}`. New: `CartController`, `AddressController`, `CheckoutController`,
+  `OrderController`; `CartService`, `AddressService`, `CheckoutService`, `OrderService`; repositories for cart items,
+  addresses, coupons and orders; DTO records. Setting `app.tax-rate=0.12` added to `application.properties`.
+  Payments, cancel, buy-again and `/recommendations` are not built (next step).
+- **Decisions:**
+  - One calculation: `CheckoutService.calculate` is used by both the quote and order creation, so they cannot
+    differ. Nothing is read from the client except `couponCode`, `pointsToUse` and `addressId`. A body that has
+    `total`, `subtotal`, `discount` and so on gives 400 (extra fields are not allowed, as in step 4).
+  - Calculation: subtotal = current price x quantity; tax = subtotal x rate, rounded half up to 2 decimals;
+    delivery 0.00; discount = coupon amount, not more than subtotal + tax; points used = `pointsToUse`, not more
+    than the whole rupees left after the discount; total = what is left, never below 0.
+  - Order creation copies the address (phone = code + number), each title and unit price; status
+    `PENDING_PAYMENT`. It does not change stock, gift points or the cart (that is for the payment step).
+  - Errors: empty cart 409 `CART_EMPTY`; unknown, inactive or expired coupon 400 `INVALID_COUPON`; more points
+    than the balance 400 `INSUFFICIENT_GIFT_POINTS`; hidden book in the cart 409 `BOOK_UNAVAILABLE`; cart quantity
+    above stock 409 `INSUFFICIENT_STOCK` (also when adding to the cart). Coupon code is not case sensitive and is
+    returned in upper case.
+  - Another customer's cart line, address or order gives 404 (`CART_ITEM_NOT_FOUND`, `ADDRESS_NOT_FOUND`,
+    `ORDER_NOT_FOUND`). Admins also get 404 for another user's order. Every query is filtered by the user id from
+    the token.
+  - Adding a book already in the cart adds to that line (201 for a new line, 200 for an existing one). The cart shows
+    the current price. Orders are listed newest first.
+- **Problems:** None. The wireframe-style example (Joy of Minimalism + The Path to Success + BOOK100) gives
+  508.00 / 60.96 / 100.00 / 468.96, as required.
+- **Test result:** 132 tests, 0 failures (`./mvnw test`, database `bookstore_test`): 102 from before plus 30 new
+  (cart and addresses 10, checkout and orders 20). They cover the worked example, each rule (empty cart, expired,
+  unknown and inactive coupon, too many points, stock and hidden book), amounts from the client rejected, quote
+  equals order, discount and points caps, the order keeping its address, title and price after they change, and one
+  customer using another's cart, address or order. Each test runs in a rolled-back transaction.
+- **Next step:** Step 6, payments, cancel, buy-again and `/recommendations`.
+
