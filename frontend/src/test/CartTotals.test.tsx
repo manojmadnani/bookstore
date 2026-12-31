@@ -126,13 +126,11 @@ describe('CartPage Totals & Server Quoting', () => {
     await waitFor(() => {
       expect(screen.getAllByText('Joy of Minimalism')[0]).toBeInTheDocument()
       expect(screen.getAllByText('The Path to Success')[0]).toBeInTheDocument()
+      expect(screen.getByText('₹508.00')).toBeInTheDocument()
+      expect(screen.getByText('₹60.96')).toBeInTheDocument()
+      expect(screen.getByText('Free')).toBeInTheDocument()
+      expect(screen.getByText('₹568.96')).toBeInTheDocument()
     })
-
-    // Check that Grand Total displays server returned amounts
-    expect(screen.getByText('₹508.00')).toBeInTheDocument()
-    expect(screen.getByText('₹60.96')).toBeInTheDocument()
-    expect(screen.getByText('Free')).toBeInTheDocument()
-    expect(screen.getByText('₹568.96')).toBeInTheDocument()
   })
 
   it('applies coupon and updates totals with server discount and new total', async () => {

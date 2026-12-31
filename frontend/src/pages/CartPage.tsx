@@ -1,7 +1,13 @@
-import { useEffect, useState, useCallback } from 'react'
+import { useEffect, useState, useCallback, useRef } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { api, ApiError } from '../api/client'
+import { api, ApiError, SIGNED_OUT_EVENT } from '../api/client'
 import { useAuth } from '../auth/AuthContext'
+import {
+  clearPendingOrder,
+  computeCartSignature,
+  getSavedPendingOrder,
+  savePendingOrder,
+} from '../cart/pendingOrder'
 import { ConfirmationModal } from '../components/ConfirmationModal'
 import { Cover } from '../components/Cover'
 import { PaymentModal } from '../components/PaymentModal'
@@ -49,8 +55,22 @@ export function CartPage() {
   // Order & Payment
   const [creatingOrder, setCreatingOrder] = useState(false)
   const [orderError, setOrderError] = useState<string | null>(null)
+  const [orderSavedNotice, setOrderSavedNotice] = useState<string | null>(null)
   const [currentOrder, setCurrentOrder] = useState<Order | null>(null)
   const [completedOrder, setCompletedOrder] = useState<Order | null>(null)
+
+  const isSubmittingRef = useRef(false)
+
+  // Clear pending order on sign-out
+  useEffect(() => {
+    const onSignedOut = () => {
+      clearPendingOrder()
+      setCurrentOrder(null)
+      setOrderSavedNotice(null)
+    }
+    window.addEventListener(SIGNED_OUT_EVENT, onSignedOut)
+    return () => window.removeEventListener(SIGNED_OUT_EVENT, onSignedOut)
+  }, [])
 
   // Load addresses
   const loadAddresses = useCallback(async () => {
@@ -199,6 +219,9 @@ export function CartPage() {
   }
 
   const handlePayNow = async () => {
+    if (isSubmittingRef.current) return
+    isSubmittingRef.current = true
+
     let addressIdToUse = selectedAddressId
 
     if (!useSavedAddress || !addressIdToUse) {
@@ -212,6 +235,7 @@ export function CartPage() {
         setSelectedAddressId(saved.id)
       } catch (err) {
         setSavingAddress(false)
+        isSubmittingRef.current = false
         if (err instanceof ApiError) {
           setAddressError(err.message)
         } else {
@@ -223,19 +247,58 @@ export function CartPage() {
     }
 
     if (!addressIdToUse) {
+      isSubmittingRef.current = false
       setAddressError('Please select or enter a shipping address.')
       return
     }
 
     setCreatingOrder(true)
     setOrderError(null)
+    setOrderSavedNotice(null)
 
     try {
+      const itemsSignature = computeCartSignature(cart.items)
+      const currentCoupon = appliedCoupon || null
+      const currentPoints = pointsToUse > 0 ? pointsToUse : 0
+      const saved = getSavedPendingOrder()
+
+      // Check if we can reuse an existing unpaid order
+      if (
+        saved &&
+        saved.userId === user.id &&
+        saved.addressId === addressIdToUse &&
+        saved.couponCode === currentCoupon &&
+        saved.pointsToUse === currentPoints &&
+        saved.itemsSignature === itemsSignature
+      ) {
+        try {
+          const existing = await api.getOrder(saved.orderId)
+          if (existing.status === 'PENDING_PAYMENT') {
+            setCurrentOrder(existing)
+            return
+          }
+        } catch {
+          // If server check fails (404 etc.), clear and create fresh
+          clearPendingOrder()
+        }
+      }
+
+      // Create new order
       const order = await api.createOrder({
         addressId: addressIdToUse,
         couponCode: appliedCoupon || undefined,
         pointsToUse: pointsToUse > 0 ? pointsToUse : undefined,
       })
+
+      savePendingOrder({
+        orderId: order.id,
+        userId: user.id,
+        addressId: addressIdToUse,
+        couponCode: currentCoupon,
+        pointsToUse: currentPoints,
+        itemsSignature,
+      })
+
       setCurrentOrder(order)
     } catch (err) {
       if (err instanceof ApiError) {
@@ -244,14 +307,22 @@ export function CartPage() {
         setOrderError('Could not create order. Please try again.')
       }
     } finally {
+      isSubmittingRef.current = false
       setCreatingOrder(false)
     }
   }
 
   const handlePaymentSuccess = async (result: PaymentResult) => {
+    clearPendingOrder()
     setCurrentOrder(null)
     setCompletedOrder(result.order)
+    setOrderSavedNotice(null)
     await refreshCart()
+  }
+
+  const handleClosePayment = () => {
+    setCurrentOrder(null)
+    setOrderSavedNotice('Your order is saved in My Orders and you can pay later.')
   }
 
   return (
@@ -269,6 +340,15 @@ export function CartPage() {
       </nav>
 
       <h1>Shopping Cart</h1>
+
+      {orderSavedNotice && (
+        <div className="message message-ok" role="status" style={{ margin: '1rem 0' }}>
+          <p>{orderSavedNotice}</p>
+          <p style={{ marginTop: '0.25rem' }}>
+            <Link to="/orders">Go to My Orders</Link>
+          </p>
+        </div>
+      )}
 
       {orderError && (
         <div className="message message-error" role="alert" style={{ margin: '1rem 0' }}>
@@ -686,7 +766,7 @@ export function CartPage() {
         <PaymentModal
           order={currentOrder}
           onSuccess={handlePaymentSuccess}
-          onClose={() => setCurrentOrder(null)}
+          onClose={handleClosePayment}
         />
       )}
 

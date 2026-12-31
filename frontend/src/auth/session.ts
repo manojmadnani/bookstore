@@ -1,4 +1,5 @@
 import type { User } from '../api/types'
+import { clearPendingOrder } from '../cart/pendingOrder'
 
 // The sign-in token lives in sessionStorage only: it is gone when the tab is closed.
 const TOKEN_KEY = 'bookworm.token'
@@ -26,4 +27,5 @@ export function saveSession(token: string, user: User): void {
 export function clearSession(): void {
   sessionStorage.removeItem(TOKEN_KEY)
   sessionStorage.removeItem(USER_KEY)
+  clearPendingOrder()
 }

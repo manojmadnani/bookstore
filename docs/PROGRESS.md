@@ -242,3 +242,17 @@ One short entry per step. Newest at the bottom.
 - **Problems:** None.
 - **Test result:** `npm test` passed (4 test files, 8 tests, 0 failures). `npm run build` (TypeScript check and Vite production build) passed with 0 errors or warnings.
 - **Next step:** Full project verification or deployment.
+
+## Step 7, part 2 - Bug fix: duplicate unpaid orders and token expiration
+
+- **Problem:** Clicking Pay Now, closing the payment dialog without paying, and clicking Pay Now again created duplicate `PENDING_PAYMENT` orders for the exact same cart.
+- **Done:**
+  - Implemented pending order snapshot tracking in `sessionStorage` (`src/cart/pendingOrder.ts`): tracks order ID, user, address, coupon, points, and cart items signature.
+  - If Pay Now is clicked again with unchanged items/address/coupon/points, the frontend queries `GET /orders/{id}` to verify the order is still `PENDING_PAYMENT` on the server and reopens the payment window for that order instead of calling `POST /orders`.
+  - If anything changed in the cart, address, coupon, or points, a new order is created.
+  - Added double-click protection on Pay Now to prevent concurrent duplicate order creation.
+  - Added notification on Cart page when closing the payment window: "Your order is saved in My Orders and you can pay later."
+  - Saved pending order snapshot is cleared upon successful payment and on user sign-out (`SIGNED_OUT_EVENT`).
+  - Added tests in `src/test/PendingOrderAndAuth.test.tsx` covering pending order reuse, changed cart behavior, double-click protection, and 401 token expiration session clearing and re-sign-in prompt.
+- **Test result:** `npm test` passed (5 test files, 12 tests, 0 failures). `npm run build` passed with 0 errors or warnings.
+- **Next step:** Full project verification or deployment.

@@ -7,9 +7,10 @@ import {
   useState,
   type ReactNode,
 } from 'react'
-import { api, SIGNED_OUT_EVENT } from '../api/client'
+import { api, ApiError, SIGNED_OUT_EVENT } from '../api/client'
 import type { Cart, CartItem } from '../api/types'
 import { useAuth } from '../auth/AuthContext'
+import { clearSession } from '../auth/session'
 
 interface CartContextValue {
   cart: Cart | null
@@ -39,7 +40,11 @@ export function CartProvider({ children }: { children: ReactNode }) {
       const data = await api.getCart()
       setCart(data)
       return data
-    } catch {
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401) {
+        clearSession()
+        window.dispatchEvent(new Event(SIGNED_OUT_EVENT))
+      }
       setCart(null)
       return null
     } finally {
